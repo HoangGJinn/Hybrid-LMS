@@ -6,8 +6,7 @@ export type UploadPurpose =
   | 'ASSIGNMENT'
   | 'SUBMISSION'
   | 'EXAM'
-  | 'EXAM_SUBMISSION'
-  | 'QUESTION_IMPORT';
+  | 'EXAM_SUBMISSION';
 
 export interface S3UploadOptions {
   purpose: UploadPurpose;

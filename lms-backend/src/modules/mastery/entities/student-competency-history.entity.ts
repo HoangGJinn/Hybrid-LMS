@@ -5,15 +5,11 @@ import {
   CreateDateColumn,
   ManyToOne,
   JoinColumn,
-  Index,
 } from 'typeorm';
 import { QuizInstance } from '../../assessment-generation/entities/quiz-instance.entity.js';
 import { StudentSubjectCompetency } from './student-subject-competency.entity.js';
 
 @Entity('student_competency_history')
-@Index('uq_student_competency_history_quiz', ['quizInstanceId', 'subjectCompetencyId'], {
-  unique: true,
-})
 export class StudentCompetencyHistory {
   @PrimaryGeneratedColumn('uuid')
   readonly id: string;
@@ -32,15 +28,13 @@ export class StudentCompetencyHistory {
   @JoinColumn({ name: 'subject_competency_id' })
   subjectCompetency: StudentSubjectCompetency;
 
-  /** null ở bài quiz đầu tiên của môn (chưa có năng lực trước đó). */
   @Column({
     name: 'ability_score_before',
     type: 'numeric',
     precision: 5,
     scale: 2,
-    nullable: true,
   })
-  abilityScoreBefore: number | null;
+  abilityScoreBefore: number;
 
   @Column({
     name: 'ability_score_after',
