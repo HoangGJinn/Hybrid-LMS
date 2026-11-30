@@ -1,6 +1,6 @@
 export enum GenerationJobStatus {
   PENDING = 'PENDING',
-  RUNNING = 'RUNNING',
+  PROCESSING = 'PROCESSING',
   COMPLETED = 'COMPLETED',
   FAILED = 'FAILED',
 }
