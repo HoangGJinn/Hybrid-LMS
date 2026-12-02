@@ -278,33 +278,49 @@ pnpm test:e2e
 
 ---
 
-### 5.3 Tự Động Hóa Qua GitHub Actions CI (`.github/workflows/ci.yml`)
+### 5.3 Tự Động Hóa Qua GitHub Actions CI/CD 6 Chặng (`.github/workflows/ci-cd.yml`)
 
-Để đảm bảo các quy chuẩn không bị phụ thuộc vào máy cá nhân, toàn bộ quy trình kiểm soát chất lượng đã được tự động hóa thông qua **GitHub Actions CI** chạy song song 2 luồng:
+Để đảm bảo các quy chuẩn không bị phụ thuộc vào máy cá nhân và CD chỉ triển khai khi toàn bộ CI đã vượt qua, dự án gộp quy trình vào một pipeline 6 chặng nối tiếp (`needs:`) tại `.github/workflows/ci-cd.yml`:
 
 ```
-                          [ PULL REQUEST ]
-                                 │
-                 ┌───────────────┴───────────────┐
-                 ▼                               ▼
-       [ Frontend Quality Gate ]       [ Backend Quality Gate ]
-       ├─ 1. pnpm typecheck (TSC)      ├─ 1. pnpm lint (oxlint)
-       ├─ 2. pnpm lint (ESLint)        ├─ 2. pnpm build (NestJS)
-       ├─ 3. pnpm check:arch           └─ 3. pnpm test (Vitest)
-       ├─ 4. pnpm test (Vitest)
-       └─ 5. pnpm build (Vite bundle)
-                 │                               │
-                 └───────────────┬───────────────┘
-                                 ▼
-                     Status Checks: PASSED ✅
-                                 ▼
-                         Cho phép Review & Merge
+                                [ PULL REQUEST / PUSH ]
+                                           │
+                                           ▼
+                       [ 1. Lint & Static Analysis (`lint`) ]
+                       (FE: typecheck + eslint + check:arch | BE: oxlint | Admin: typecheck + oxlint)
+                                           │ needs: lint
+                                           ▼
+                                  [ 2. Build (`build`) ]
+                       (FE: vite build | BE: nest build | Admin: tsc + vite build)
+                                           │ needs: build
+                                           ▼
+                                   [ 3. Test (`test`) ]
+                       (FE: vitest | BE: vitest | Admin: vitest)
+                                           │ needs: test
+                                           ▼
+                       [ 4. Security & Dependency Scan (`security`) ]
+                       ├─ Gitleaks (Secret scan — soft detect)
+                       ├─ Trivy FS (vuln, secret, misconfig — soft detect)
+                       └─ Job Summary + Artifact: ci-security-reports
+                                           │ needs: security (chỉ push vào master)
+                                           ▼
+                       [ 5. Package (`package`) ]
+                       └─ Docker build BE ──▶ Trivy Image Scan (soft detect,
+                          artifact cd-backend-trivy-image-report) ──▶ Push GHCR
+                                           │ needs: package (chỉ push vào master)
+               ┌───────────────────────────┼───────────────────────────┐
+               ▼                           ▼                           ▼
+  [ 6a. Deploy Backend ]     [ 6b. Deploy Frontend ]       [ 6c. Deploy Admin ]
+  (EC2 Docker Compose)       (S3 & CloudFront)             (S3 & CloudFront)
 ```
 
-* **Triggers tự động:** Kích hoạt ngay khi có commit push hoặc khi mở Pull Request vào `master` và `develop`.
-* **Khóa cứng qua Ruleset:** Trong GitHub Branch Ruleset, mục **"Require status checks to pass before merging"** bắt buộc 2 checks sau phải Pass thì nút Merge mới mở:
-  1. `Frontend Quality Gate`
-  2. `Backend Quality Gate`
+* **Triggers tự động:** Kích hoạt ngay khi có commit push hoặc khi mở Pull Request vào `master` và `develop` (chặng `5` và `6a/6b/6c` chỉ chạy khi push vào `master`).
+* **Chế độ Soft Detect & Lưu Log:** Chặng `4. Security & Dependency Scan` và bước `Scan Docker image (Trivy)` ở chặng `5. Package (Docker & Image Scan)` ghi kết quả trực tiếp vào Job Summary và lưu trữ báo cáo 30 ngày dưới dạng GitHub Actions Artifacts (`ci-security-reports`, `cd-backend-trivy-image-report`) mà không làm gián đoạn flow.
+* **Khóa cứng qua Ruleset:** Trong GitHub Branch Ruleset, mục **"Require status checks to pass before merging"** bắt buộc 4 checks CI sau phải Pass thì nút Merge mới mở:
+  1. `1. Lint & Static Analysis`
+  2. `2. Build`
+  3. `3. Test`
+  4. `4. Security & Dependency Scan`
 
 ---
 

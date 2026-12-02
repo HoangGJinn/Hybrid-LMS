@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { FilePreviewModal } from './FilePreviewModal';
 import { FilePreviewPanel } from './FilePreviewPanel';
 import { ResizableSplitPane } from './ResizableSplitPane';
+import SpreadsheetViewer from './SpreadsheetViewer';
 import { detectPreviewKind } from './types';
 
 describe('detectPreviewKind', () => {
@@ -368,6 +369,105 @@ describe('FilePreviewModal', () => {
         delete (document as unknown as { fullscreenElement?: Element | null })
           .fullscreenElement;
       }
+    }
+  });
+});
+
+describe('SpreadsheetViewer', () => {
+  it('renders an .xlsx workbook with multiple sheets and supports sheet switching', async () => {
+    const user = userEvent.setup();
+    const { default: ExcelJS } = await import('exceljs');
+    const wb = new ExcelJS.Workbook();
+    const sheet1 = wb.addWorksheet('Grades');
+    sheet1.addRow(['Student', 'Score']);
+    sheet1.addRow(['Nguyen Van A', 9.5]);
+    const sheet2 = wb.addWorksheet('Summary');
+    sheet2.addRow(['Average', 9.5]);
+    const rawBuffer = await wb.xlsx.writeBuffer();
+    const bytes = new Uint8Array(rawBuffer);
+    const arrayBuffer = bytes.buffer.slice(
+      bytes.byteOffset,
+      bytes.byteOffset + bytes.byteLength,
+    );
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({
+        'content-type':
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }),
+      arrayBuffer: async () => arrayBuffer,
+    } as Response);
+
+    try {
+      render(
+        <SpreadsheetViewer url="https://example.com/grades.xlsx" title="grades.xlsx" />,
+      );
+
+      expect(await screen.findByText('Nguyen Van A')).toBeInTheDocument();
+      expect(screen.getByText('9.5')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Summary' }));
+      expect(await screen.findByText('Average')).toBeInTheDocument();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('renders a .csv file and filters rows', async () => {
+    const user = userEvent.setup();
+    const csvBytes = new TextEncoder().encode('Code,Name\nSV01,An\nSV02,Binh\n');
+    const arrayBuffer = csvBytes.buffer.slice(
+      csvBytes.byteOffset,
+      csvBytes.byteOffset + csvBytes.byteLength,
+    );
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'text/csv; charset=utf-8' }),
+      arrayBuffer: async () => arrayBuffer,
+    } as Response);
+
+    try {
+      render(
+        <SpreadsheetViewer url="https://example.com/roster.csv" title="roster.csv" />,
+      );
+
+      expect(await screen.findByText('SV01')).toBeInTheDocument();
+      expect(screen.getByText('SV02')).toBeInTheDocument();
+
+      await user.type(screen.getByPlaceholderText('Filter rows…'), 'Binh');
+      expect(screen.queryByText('SV01')).not.toBeInTheDocument();
+      expect(screen.getByText('SV02')).toBeInTheDocument();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('shows a graceful download fallback for legacy binary .xls files', async () => {
+    const ole2 = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/vnd.ms-excel' }),
+      arrayBuffer: async () => ole2.buffer,
+    } as Response);
+
+    try {
+      render(
+        <SpreadsheetViewer url="https://example.com/legacy.xls" title="legacy.xls" />,
+      );
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /Legacy \.xls binary format is not supported/i,
+      );
+      expect(
+        screen.getByRole('link', { name: /Download legacy\.xls/i }),
+      ).toBeInTheDocument();
+    } finally {
+      fetchSpy.mockRestore();
     }
   });
 });
