@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseBoolPipe,
@@ -19,6 +20,7 @@ import { ImportClassDataDto } from '../dto/import-class-data.dto.js';
 import { ClassDataImportService } from '../services/class-data-import.service.js';
 import { ClassDataImportResult } from '../types/class-data-import.type.js';
 import { ClassExportService } from '../services/class-export.service.js';
+import type { ClassListExportRow } from '../utils/class-list-export.builder.js';
 import { ClassImportService } from '../services/class-import.service.js';
 import { sendXlsx } from '../../../shared/excel/workbook.util.js';
 import { ClassImportResult } from '../types/class-import.type.js';
@@ -103,6 +105,22 @@ export class ClassController {
     return this.dataImportService.importData(dto);
   }
 
+  /** JSON list of every class the lecturer teaches (ended ones included), for admin user details. */
+  @Get('lecturers/:lecturerId')
+  async getLecturerClasses(
+    @Param('lecturerId', ParseUUIDPipe) lecturerId: string,
+  ): Promise<ClassListExportRow[]> {
+    return this.exportService.getLecturerClasses(lecturerId);
+  }
+
+  /** JSON list of every class the student is enrolled in (ended ones included), for admin user details. */
+  @Get('students/:studentId')
+  async getStudentClasses(
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+  ): Promise<ClassListExportRow[]> {
+    return this.exportService.getStudentClasses(studentId);
+  }
+
   /**
    * Excel list of every class the lecturer teaches (ended ones included). Written to `response`
    * directly so the JSON envelope does not wrap the file.
@@ -130,11 +148,14 @@ export class ClassController {
     isActive?: boolean,
     @Query('semesterId') semesterId?: string,
     @Query('search') search?: string,
+    @Query('isDeleted', new ParseBoolPipe({ optional: true }))
+    isDeleted?: boolean,
   ): Promise<ClassView[]> {
     return this.classService.findAll({
       isActive,
       semesterId,
       search,
+      ...(isDeleted !== undefined ? { isDeleted } : {}),
     });
   }
 
@@ -175,5 +196,13 @@ export class ClassController {
   @Patch(':id/deactivate')
   async deactivate(@Param('id') id: string): Promise<ClassView> {
     return this.classService.deactivate(id);
+  }
+
+  @Delete(':id')
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor?: AuthenticatedUser,
+  ): Promise<ClassView> {
+    return this.classService.remove(id, actor?.id ?? null);
   }
 }

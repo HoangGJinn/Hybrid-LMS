@@ -91,12 +91,15 @@ describe('ClassController', () => {
       countStudents: vi.fn(),
       update: vi.fn(),
       deactivate: vi.fn(),
+      remove: vi.fn(),
       findMyClasses: vi.fn(),
     };
     mockImportService = { importClasses: vi.fn(), plan: vi.fn() };
     mockDataImportService = { importData: vi.fn() };
     const file = { fileName: 'Classes.xlsx', buffer: Buffer.from('xlsx') };
     mockExportService = {
+      getLecturerClasses: vi.fn().mockResolvedValue([]),
+      getStudentClasses: vi.fn().mockResolvedValue([]),
       exportLecturerClasses: vi.fn().mockResolvedValue(file),
       exportStudentClasses: vi.fn().mockResolvedValue(file),
     };
@@ -271,6 +274,30 @@ describe('ClassController', () => {
       expect(result.isActive).toBe(false);
     });
   });
+
+  describe('remove', () => {
+    it('delegates permanent soft-delete to ClassService with actor id', async () => {
+      const deletedAt = new Date();
+      const removedView = {
+        ...sampleClassView,
+        isActive: false,
+        deletedAt,
+      };
+      mockClassService.remove!.mockResolvedValue(removedView);
+
+      const result = await controller.remove('cls-uuid-1', {
+        id: 'admin-1',
+        email: 'admin@school.edu.vn',
+        role: Role.ADMIN,
+      });
+
+      expect(mockClassService.remove).toHaveBeenCalledWith(
+        'cls-uuid-1',
+        'admin-1',
+      );
+      expect(result.deletedAt).toEqual(deletedAt);
+    });
+  });
   describe('importClasses', () => {
     it('delegates the rows to ClassImportService and returns its result', async () => {
       const dto = { rows: [{ line: 2, classCode: 'WEB26.01' }], dryRun: true };
@@ -305,6 +332,22 @@ describe('ClassController', () => {
 
       expect(mockExportService.exportStudentClasses).toHaveBeenCalledWith('stu-uuid');
       expect(response.end).toHaveBeenCalledWith(Buffer.from('xlsx'));
+    });
+
+    it('returns lecturer class list as JSON for admin modal', async () => {
+      const rows = [{ id: 'c1', classCode: 'WEB26.01' }];
+      mockExportService.getLecturerClasses.mockResolvedValue(rows);
+
+      await expect(controller.getLecturerClasses('lec-uuid')).resolves.toBe(rows);
+      expect(mockExportService.getLecturerClasses).toHaveBeenCalledWith('lec-uuid');
+    });
+
+    it('returns student class list as JSON for admin modal', async () => {
+      const rows = [{ id: 'c1', classCode: 'WEB26.01' }];
+      mockExportService.getStudentClasses.mockResolvedValue(rows);
+
+      await expect(controller.getStudentClasses('stu-uuid')).resolves.toBe(rows);
+      expect(mockExportService.getStudentClasses).toHaveBeenCalledWith('stu-uuid');
     });
   });
   describe('importClassData', () => {
