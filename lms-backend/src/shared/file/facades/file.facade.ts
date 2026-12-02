@@ -4,6 +4,7 @@ import type { FilePurpose } from '../enums/file-purpose.enum.js';
 import type { StorageHealthStatus } from '../services/file-storage.service.js';
 import { FileService } from '../services/file.service.js';
 import { FileDownloadView } from '../types/file-download-view.type.js';
+import type { OwnedFileInfo } from '../types/owned-file-info.type.js';
 
 export type { StorageHealthStatus };
 
@@ -17,9 +18,10 @@ export class FileFacade {
     return this.fileService.getDownloadLink(fileId);
   }
 
-  /** Throws unless the file belongs to the owner and its upload was confirmed (READY). */
-  async assertOwnedReadyFile(fileId: string, ownerId: string): Promise<void> {
-    return this.fileService.assertOwnedReadyFile(fileId, ownerId);
+  /** Throws unless the file belongs to the owner and its upload was confirmed (READY); returns its basic info. */
+  async assertOwnedReadyFile(fileId: string, ownerId: string): Promise<OwnedFileInfo> {
+    const file = await this.fileService.assertOwnedReadyFile(fileId, ownerId);
+    return { fileName: file.fileName, fileType: file.fileType };
   }
 
   /** Like assertOwnedReadyFile, and the file must have been uploaded for the given purpose. */

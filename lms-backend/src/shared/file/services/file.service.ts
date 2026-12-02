@@ -100,11 +100,12 @@ export class FileService {
   }
 
   /** Throws unless the file exists, belongs to the owner and is READY: the check before attaching it to content. */
-  async assertOwnedReadyFile(fileId: string, ownerId: string): Promise<void> {
+  async assertOwnedReadyFile(fileId: string, ownerId: string): Promise<FileAttachment> {
     const file = await this.findOwnedFile(fileId, ownerId);
     if (file.status !== FileStatus.READY) {
       throw new BadRequestException('The file upload has not been confirmed');
     }
+    return file;
   }
 
   /**

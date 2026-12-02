@@ -8,6 +8,8 @@ import {
 import { LearningRoadmap } from './learning-roadmap.entity.js';
 import { KnowledgeComponent } from '../../document/entities/knowledge-component.entity.js';
 import { RoadmapItemStatus } from '../enums/roadmap-item-status.enum.js';
+import { RoadmapItemAction } from '../enums/roadmap-item-action.enum.js';
+import { numericTransformer } from '../../../common/transformers/numeric.transformer.js';
 
 @Entity('roadmap_items')
 export class RoadmapItem {
@@ -31,7 +33,13 @@ export class RoadmapItem {
   @Column({ type: 'text', nullable: true })
   reason: string | null;
 
-  @Column({ name: 'priority_score', type: 'numeric', precision: 5, scale: 2 })
+  @Column({
+    name: 'priority_score',
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    transformer: numericTransformer,
+  })
   priorityScore: number;
 
   @Column({ name: 'due_date', type: 'date', nullable: true })
@@ -46,4 +54,31 @@ export class RoadmapItem {
 
   @Column({ default: false })
   notified: boolean;
+
+  @Column({ name: 'order_index', type: 'int', default: 0 })
+  orderIndex: number;
+
+  @Column({
+    type: 'enum',
+    enum: RoadmapItemAction,
+    default: RoadmapItemAction.READ,
+  })
+  action: RoadmapItemAction;
+
+  @Column({
+    name: 'segment_ids',
+    type: 'uuid',
+    array: true,
+    default: () => "'{}'",
+  })
+  segmentIds: string[];
+
+  @Column({ name: 'target_difficulty', type: 'smallint', nullable: true })
+  targetDifficulty: number | null;
+
+  @Column({ name: 'est_minutes', type: 'int', nullable: true })
+  estMinutes: number | null;
+
+  @Column({ type: 'text', nullable: true })
+  milestone: string | null;
 }

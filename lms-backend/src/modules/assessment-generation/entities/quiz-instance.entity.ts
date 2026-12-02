@@ -8,19 +8,16 @@ import {
 } from 'typeorm';
 import { GenerationJob } from './generation-job.entity.js';
 import { Student } from '../../user/entities/student.entity.js';
+import { Subject } from '../../academic/entities/subject.entity.js';
+import { KnowledgeComponent } from '../../document/entities/knowledge-component.entity.js';
 import { QuizInstanceStatus } from '../enums/quiz-instance-status.enum.js';
+import { QuizInstanceType } from '../enums/quiz-instance-type.enum.js';
+import { numericTransformer } from '../../../common/transformers/numeric.transformer.js';
 
 @Entity('quiz_instances')
 export class QuizInstance {
   @PrimaryGeneratedColumn('uuid')
   readonly id: string;
-
-  @Column({ name: 'generation_job_id' })
-  generationJobId: string;
-
-  @ManyToOne(() => GenerationJob)
-  @JoinColumn({ name: 'generation_job_id' })
-  generationJob: GenerationJob;
 
   @Column({ name: 'student_id' })
   studentId: string;
@@ -29,17 +26,35 @@ export class QuizInstance {
   @JoinColumn({ name: 'student_id' })
   student: Student;
 
-  @Column({ name: 'generation_strategy', length: 50 })
-  generationStrategy: string;
+  @Column({
+    type: 'enum',
+    enum: QuizInstanceType,
+    default: QuizInstanceType.PRACTICE_COURSE, // các dòng cũ nhận giá trị này
+  })
+  type: QuizInstanceType;
 
-  @Column({ name: 'target_difficulty', length: 20 })
-  targetDifficulty: string;
+  @Column({ name: 'subject_id', type: 'uuid', nullable: true })
+  subjectId: string | null;
 
-  @Column({ name: 'num_questions', type: 'int' })
-  numQuestions: number;
+  @ManyToOne(() => Subject, { nullable: true })
+  @JoinColumn({ name: 'subject_id' })
+  subject: Subject | null;
 
-  @Column({ name: 'random_seed', type: 'varchar', length: 100, nullable: true })
-  randomSeed: string | null;
+  /** Chỉ có giá trị với practice_topic. */
+  @Column({ name: 'kc_id', type: 'uuid', nullable: true })
+  kcId: string | null;
+
+  @ManyToOne(() => KnowledgeComponent, { nullable: true })
+  @JoinColumn({ name: 'kc_id' })
+  knowledgeComponent: KnowledgeComponent | null;
+
+  /** null = không giới hạn số câu (sinh viên tự bấm kết thúc). */
+  @Column({ name: 'num_questions', type: 'int', nullable: true })
+  numQuestions: number | null;
+
+  /** Chỉ dùng cho mock_exam. */
+  @Column({ name: 'time_limit_seconds', type: 'int', nullable: true })
+  timeLimitSeconds: number | null;
 
   @Column({
     type: 'enum',
@@ -48,12 +63,53 @@ export class QuizInstance {
   })
   status: QuizInstanceStatus;
 
-  @Column({ type: 'numeric', precision: 5, scale: 2, nullable: true })
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: numericTransformer,
+  })
   score: number | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   readonly createdAt: Date;
 
+  @Column({ name: 'ended_at', type: 'timestamptz', nullable: true })
+  endedAt: Date | null;
+
   @Column({ name: 'student_notified', default: false })
   studentNotified: boolean;
+
+  // ---- Cột của luồng cũ (quiz sinh riêng cho từng sinh viên), giờ để nullable ----
+
+  /** @deprecated Luồng mới không gọi Gemini lúc làm bài. */
+  @Column({ name: 'generation_job_id', type: 'uuid', nullable: true })
+  generationJobId: string | null;
+
+  @ManyToOne(() => GenerationJob, { nullable: true })
+  @JoinColumn({ name: 'generation_job_id' })
+  generationJob: GenerationJob | null;
+
+  /** @deprecated */
+  @Column({
+    name: 'generation_strategy',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
+  generationStrategy: string | null;
+
+  /** @deprecated */
+  @Column({
+    name: 'target_difficulty',
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+  })
+  targetDifficulty: string | null;
+
+  /** @deprecated */
+  @Column({ name: 'random_seed', type: 'varchar', length: 100, nullable: true })
+  randomSeed: string | null;
 }
