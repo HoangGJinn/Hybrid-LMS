@@ -1,0 +1,31 @@
+import type { z } from 'zod';
+import { GeneratedFeedbackSchema } from './schemas/feedback.schema.js';
+import { GeneratedQuestionsSchema } from './schemas/question.schema.js';
+import { GeneratedRoadmapSchema } from './schemas/roadmap.schema.js';
+
+export const GEMINI_KINDS = ['question', 'roadmap', 'feedback'] as const;
+export type GeminiKind = (typeof GEMINI_KINDS)[number];
+
+export interface GeminiTaskDef {
+  readonly schema: z.ZodType;
+  readonly systemInstruction: string;
+}
+
+/** Mọi giai đoạn dùng Gemini đăng ký tại đây và đều đi qua GeminiService.callJson. */
+export const GEMINI_TASKS: Record<GeminiKind, GeminiTaskDef> = {
+  question: {
+    schema: GeneratedQuestionsSchema,
+    systemInstruction:
+      'Bạn là giảng viên soạn câu hỏi trắc nghiệm. Chỉ trả về JSON đúng schema, ngôn ngữ theo yêu cầu, mỗi câu đúng 1 đáp án đúng.',
+  },
+  roadmap: {
+    schema: GeneratedRoadmapSchema,
+    systemInstruction:
+      'Bạn là cố vấn học tập. Lập lộ trình ôn tập chỉ dựa trên các kcId được cung cấp, không tự bịa kcId. Chỉ trả về JSON đúng schema.',
+  },
+  feedback: {
+    schema: GeneratedFeedbackSchema,
+    systemInstruction:
+      'Bạn là giảng viên nhận xét kết quả học tập, giọng điệu tích cực, cụ thể, có thể hành động. Chỉ trả về JSON đúng schema.',
+  },
+};

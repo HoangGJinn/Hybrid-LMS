@@ -1,0 +1,67 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
+const num = (v: string | undefined, fallback: number): number => {
+  if (v === undefined || v === '') return fallback;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) throw new Error(`Giá trị số không hợp lệ: ${v}`);
+  return n;
+};
+
+/**
+ * Toàn bộ cấu hình Gemini lấy từ biến môi trường – KHÔNG viết cứng key/model/hạn mức.
+ * Hạn mức (RPM/TPM/RPD) phải lấy từ trang Rate limits của project trong Google AI Studio.
+ */
+@Injectable()
+export class GeminiConfig {
+  readonly apiKey: string;
+  readonly model: string;
+  readonly baseUrl: string;
+  readonly timeoutMs: number;
+  readonly maxRetries: number;
+  readonly backoffBaseMs: number;
+  readonly backoffMaxMs: number;
+  /** Hạn mức thật của project (AI Studio). */
+  readonly rpm: number;
+  readonly tpm: number | null;
+  readonly rpd: number | null;
+  /** Hệ số an toàn (0-1) để không chạm sát hạn mức. */
+  readonly headroom: number;
+  readonly effectiveRpm: number;
+  readonly concurrency: number;
+  readonly max429WaitMs: number;
+  readonly jobWaitMs: number;
+  readonly tier: 'free' | 'paid';
+  readonly allowRealContent: boolean;
+  readonly redisUrl: string;
+
+  constructor(cfg: ConfigService) {
+    const need = (key: string): string => {
+      const v = cfg.get<string>(key);
+      if (!v) throw new Error(`Thiếu biến môi trường ${key} (xem .env.example)`);
+      return v;
+    };
+    this.apiKey = need('GEMINI_API_KEY');
+    this.model = need('GEMINI_MODEL');
+    const rpm = num(need('GEMINI_RPM'), 0);
+    if (rpm < 1) throw new Error('GEMINI_RPM phải >= 1 (lấy từ AI Studio > Rate limits)');
+    this.rpm = rpm;
+    this.baseUrl = cfg.get<string>('GEMINI_BASE_URL') || 'https://generativelanguage.googleapis.com/v1beta';
+    this.timeoutMs = num(cfg.get('GEMINI_TIMEOUT_MS'), 30_000);
+    this.maxRetries = num(cfg.get('GEMINI_MAX_RETRIES'), 3);
+    this.backoffBaseMs = num(cfg.get('GEMINI_BACKOFF_BASE_MS'), 1_000);
+    this.backoffMaxMs = num(cfg.get('GEMINI_BACKOFF_MAX_MS'), 20_000);
+    const tpm = num(cfg.get('GEMINI_TPM'), 0);
+    const rpd = num(cfg.get('GEMINI_RPD'), 0);
+    this.tpm = tpm > 0 ? tpm : null;
+    this.rpd = rpd > 0 ? rpd : null;
+    this.headroom = Math.min(1, Math.max(0.1, num(cfg.get('GEMINI_RATE_HEADROOM'), 0.9)));
+    this.effectiveRpm = Math.max(1, Math.floor(this.rpm * this.headroom));
+    this.concurrency = Math.max(1, num(cfg.get('GEMINI_QUEUE_CONCURRENCY'), 2));
+    this.max429WaitMs = num(cfg.get('GEMINI_MAX_429_WAIT_MS'), 10 * 60_000);
+    this.jobWaitMs = num(cfg.get('GEMINI_JOB_WAIT_MS'), 5 * 60_000);
+    this.tier = cfg.get<string>('GEMINI_TIER') === 'paid' ? 'paid' : 'free';
+    this.allowRealContent = String(cfg.get('GEMINI_ALLOW_REAL_CONTENT')) === 'true';
+    this.redisUrl = cfg.get<string>('REDIS_URL') || 'redis://localhost:6379';
+  }
+}

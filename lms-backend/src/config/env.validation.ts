@@ -104,6 +104,36 @@ class EnvironmentVariables {
   @IsString()
   @IsOptional()
   AWS_SECRET_ACCESS_KEY?: string;
+  // ---- Gemini (tất cả tuỳ chọn: thiếu GEMINI_API_KEY thì tích hợp tự tắt) ----
+  @IsString()
+  @IsOptional()
+  GEMINI_API_KEY?: string;
+
+  /** Tên model đặt ở env, không viết cứng trong code. */
+  @IsString()
+  @IsOptional()
+  GEMINI_MODEL?: string;
+
+  /** Hạn mức thật của project, đọc từ AI Studio > Rate limits. */
+  @IsNumber()
+  @IsOptional()
+  GEMINI_RPM?: number;
+
+  @IsNumber()
+  @IsOptional()
+  GEMINI_TPM?: number;
+
+  @IsNumber()
+  @IsOptional()
+  GEMINI_RPD?: number;
+
+  @IsString()
+  @IsOptional()
+  GEMINI_TIER?: string;
+
+  @IsString()
+  @IsOptional()
+  REDIS_URL?: string;
 }
 
 export function validate(config: Record<string, unknown>) {
