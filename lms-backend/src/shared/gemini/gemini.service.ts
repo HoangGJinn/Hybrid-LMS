@@ -1,10 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { z } from 'zod';
 import { GeminiConfig } from './gemini.config.js';
 import {
-  GeminiInvalidResponseError, GeminiPermanentError, GeminiRateLimitError, GeminiTransientError,
+  GeminiInvalidResponseError, GeminiOverloadedError, GeminiPermanentError, GeminiQuotaExhaustedError,
+  GeminiRateLimitError, GeminiTransientError,
 } from './gemini.errors.js';
 import { GeminiMetricsStore } from './gemini-metrics.store.js';
+import type { GeminiQuotaService } from './gemini-quota.service.js';
+import { formatWait, msUntilPtMidnight } from './gemini-time.util.js';
 import { toGeminiSchema } from './gemini-schema.util.js';
 import type { GeminiFileRef, GeminiUsage } from './gemini.types.js';
 
@@ -36,10 +39,55 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export class GeminiService {
   private readonly logger = new Logger(GeminiService.name);
 
+  /** model -> thời điểm (ms) hết "nghỉ" sau khi bị 503. */
+  private readonly cooldown = new Map<string, number>();
+  /** model -> thời điểm (ms) Google báo hết hạn mức ngày (429 PerDay); tự mở lại sau mốc này. */
+  private readonly exhaustedUntil = new Map<string, number>();
+
   constructor(
     private readonly cfg: GeminiConfig,
     private readonly metrics: GeminiMetricsStore,
+    @Optional() private readonly quota?: GeminiQuotaService,
   ) {}
+
+  private get overloadMs(): number {
+    return Math.max(5_000, this.cfg.overloadWaitMs ?? 45_000);
+  }
+
+  private get models(): string[] {
+    return this.cfg.models ?? [this.cfg.model];
+  }
+
+  /**
+   * Chọn model còn dùng được: chưa hết hạn mức ngày, không đang "nghỉ" vì 503.
+   * Không còn model nào => ném lỗi NGAY (không gọi Google, không tốn request).
+   */
+  private async pickModel(): Promise<string> {
+    const now = Date.now();
+    let overloaded = false;
+    let exhausted: GeminiQuotaExhaustedError | undefined;
+    for (const model of this.models) {
+      const until = this.exhaustedUntil.get(model) ?? 0;
+      if (until > now) {
+        exhausted ??= new GeminiQuotaExhaustedError(
+          `Model ${model} đã hết hạn mức ngày. Tự reset sau ${formatWait(until - now)} (00:00 giờ Pacific).`,
+          until - now,
+        );
+        continue;
+      }
+      if (this.quota && (await this.quota.isExhausted(model))) {
+        exhausted ??= await this.quota.exhaustedError(model);
+        continue;
+      }
+      if ((this.cooldown.get(model) ?? 0) > now) {
+        overloaded = true;
+        continue;
+      }
+      return model;
+    }
+    if (overloaded) throw new GeminiOverloadedError('Model Gemini đang quá tải (503), sẽ thử lại sau');
+    throw exhausted ?? new GeminiQuotaExhaustedError('Không còn model Gemini khả dụng', msUntilPtMidnight(now));
+  }
 
   /**
    * Gọi Gemini với responseMimeType=application/json + responseSchema (sinh từ Zod),
@@ -51,10 +99,25 @@ export class GeminiService {
     const kind = opts.kind ?? 'adhoc';
     let hint = '';
     for (let attempt = 0; ; attempt++) {
+      const model = await this.pickModel();
       try {
-        const text = await this.request(prompt + hint, responseSchema, kind, opts);
+        const text = await this.request(model, prompt + hint, responseSchema, kind, opts);
         return await this.parseAndValidate(text, schema, kind);
       } catch (err) {
+        // 503 / hết RPD: KHÔNG retry dồn dập. Cho model đó nghỉ rồi thử model dự phòng;
+        // nếu không còn model nào, pickModel ném lỗi để worker đưa job về hàng đợi (không tốn request).
+        if (err instanceof GeminiOverloadedError) {
+          this.cooldown.set(model, Date.now() + this.overloadMs);
+          this.logger.warn(`Model ${model} quá tải (503) – nghỉ ${Math.round(this.overloadMs / 1000)}s`);
+          attempt--;
+          continue;
+        }
+        if (err instanceof GeminiQuotaExhaustedError) {
+          this.exhaustedUntil.set(model, Date.now() + Math.max(err.resetInMs, 60_000));
+          this.logger.warn(`Model ${model} hết hạn mức ngày: ${err.message}`);
+          attempt--;
+          continue;
+        }
         const retryable = err instanceof GeminiTransientError;
         if (!retryable || attempt >= this.cfg.maxRetries) throw err;
         if (err instanceof GeminiInvalidResponseError) {
@@ -117,7 +180,10 @@ export class GeminiService {
       if (meta.state === 'FAILED') throw new GeminiPermanentError('Gemini không đọc được file này');
       return { uri: meta.uri!, mimeType: meta.mimeType ?? mimeType };
     } catch (err) {
-      if (err instanceof GeminiRateLimitError || err instanceof GeminiPermanentError || err instanceof GeminiTransientError) {
+      if (
+        err instanceof GeminiRateLimitError || err instanceof GeminiPermanentError ||
+        err instanceof GeminiTransientError || err instanceof GeminiQuotaExhaustedError
+      ) {
         throw err;
       }
       throw new GeminiTransientError(`Upload file lên Gemini thất bại: ${(err as Error).message}`);
@@ -153,12 +219,13 @@ export class GeminiService {
   }
 
   private async request(
+    model: string,
     prompt: string,
     responseSchema: Record<string, unknown>,
     kind: string,
     opts: CallJsonOptions,
   ): Promise<string> {
-    const url = `${this.cfg.baseUrl}/models/${encodeURIComponent(this.cfg.model)}:generateContent`;
+    const url = `${this.cfg.baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
     const body = {
       contents: [
         {
@@ -199,7 +266,7 @@ export class GeminiService {
       }
       if (!res.ok) {
         error = data?.error?.message ?? `HTTP ${status}`;
-        throw this.mapHttpError(status, error!, data, res.headers.get('retry-after'));
+        throw this.mapHttpError(status, error!, data, res.headers.get('retry-after'), model);
       }
       const block = data?.promptFeedback?.blockReason;
       if (block) {
@@ -218,7 +285,11 @@ export class GeminiService {
       return text;
     } catch (err) {
       if (!error) error = (err as Error).message;
-      if (err instanceof GeminiRateLimitError || err instanceof GeminiPermanentError || err instanceof GeminiTransientError) {
+      if (
+        err instanceof GeminiRateLimitError || err instanceof GeminiPermanentError ||
+        err instanceof GeminiTransientError || err instanceof GeminiOverloadedError ||
+        err instanceof GeminiQuotaExhaustedError
+      ) {
         throw err;
       }
       const name = (err as Error).name;
@@ -226,20 +297,37 @@ export class GeminiService {
     } finally {
       const latencyMs = Date.now() - started;
       this.logger.log(
-        `kind=${kind} model=${this.cfg.model} status=${status} latency=${latencyMs}ms ` +
+        `kind=${kind} model=${model} status=${status} latency=${latencyMs}ms ` +
           `tokens(prompt=${usage.promptTokens} out=${usage.outputTokens} thoughts=${usage.thoughtsTokens} total=${usage.totalTokens})` +
           (error ? ` error="${error.slice(0, 120)}"` : ''),
       );
       await this.metrics.record({
-        ts: Date.now(), kind, model: this.cfg.model, status, latencyMs, ok: !error, error, ...usage,
+        ts: Date.now(), kind, model, status, latencyMs, ok: !error, error, ...usage,
       });
     }
   }
 
-  private mapHttpError(status: number, message: string, data: any, retryAfterHeader: string | null): Error { // eslint-disable-line @typescript-eslint/no-explicit-any
-    if (status === 429) return new GeminiRateLimitError(message, this.parseRetryDelay(data, retryAfterHeader));
+  private mapHttpError(
+    status: number, message: string, data: any, retryAfterHeader: string | null, model?: string, // eslint-disable-line @typescript-eslint/no-explicit-any
+  ): Error {
+    if (status === 429) {
+      if (this.isDailyQuota(data, message)) {
+        return new GeminiQuotaExhaustedError(message, msUntilPtMidnight(Date.now()) + 1_000);
+      }
+      return new GeminiRateLimitError(message, this.parseRetryDelay(data, retryAfterHeader));
+    }
+    // 503 khi gọi generateContent = model quá tải; riêng upload file coi là lỗi tạm thời thường.
+    if (status === 503 && model) return new GeminiOverloadedError(message, model);
     if (status === 408 || status >= 500) return new GeminiTransientError(message, status);
     return new GeminiPermanentError(message, status);
+  }
+
+  /** 429 do hết hạn mức THEO NGÀY (quotaId có "PerDay") – khác 429 theo phút. */
+  private isDailyQuota(data: any, message: string): boolean { // eslint-disable-line @typescript-eslint/no-explicit-any
+    const details: any[] = data?.error?.details ?? []; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const violations = details.flatMap((d) => d?.violations ?? []);
+    if (violations.some((v) => /PerDay/i.test(`${v?.quotaId ?? ''} ${v?.quotaMetric ?? ''}`))) return true;
+    return /per\s*day|perday/i.test(message);
   }
 
   /** Đọc thời gian chờ từ RetryInfo ("34s") hoặc header Retry-After. */

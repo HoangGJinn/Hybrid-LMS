@@ -9,6 +9,28 @@ export class GeminiRateLimitError extends Error {
   }
 }
 
+/** 503 "high demand" – model quá tải. Không retry dồn dập: nghỉ model đó, đổi model dự phòng hoặc đưa job về hàng đợi. */
+export class GeminiOverloadedError extends Error {
+  constructor(
+    message: string,
+    readonly model?: string,
+  ) {
+    super(message);
+    this.name = 'GeminiOverloadedError';
+  }
+}
+
+/** Hết hạn mức theo ngày (RPD). Retry vô ích tới khi reset (00:00 giờ Pacific) – tự mở lại, không cần xoá dữ liệu. */
+export class GeminiQuotaExhaustedError extends Error {
+  constructor(
+    message: string,
+    readonly resetInMs: number,
+  ) {
+    super(message);
+    this.name = 'GeminiQuotaExhaustedError';
+  }
+}
+
 /** Lỗi tạm thời (5xx, mạng, timeout, JSON sai schema) – được retry có backoff. */
 export class GeminiTransientError extends Error {
   constructor(

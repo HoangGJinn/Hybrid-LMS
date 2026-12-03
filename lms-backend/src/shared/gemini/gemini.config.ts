@@ -34,6 +34,14 @@ export class GeminiConfig {
   readonly tier: 'free' | 'paid';
   readonly allowRealContent: boolean;
   readonly redisUrl: string;
+  /** Model dự phòng khi model chính quá tải (503) hoặc hết hạn mức ngày. Mỗi model có quota/hàng tải riêng. */
+  readonly fallbackModel: string | null;
+  /** RPD của model dự phòng (mặc định = RPD của model chính). */
+  readonly fallbackRpd: number | null;
+  /** Khi 503: tạm nghỉ model đó và đưa job về hàng đợi sau khoảng này. */
+  readonly overloadWaitMs: number;
+  /** Số lần tối đa job được đưa về hàng đợi vì 503 trước khi báo lỗi. */
+  readonly overloadMaxRequeues: number;
 
   constructor(cfg: ConfigService) {
     const need = (key: string): string => {
@@ -59,9 +67,19 @@ export class GeminiConfig {
     this.effectiveRpm = Math.max(1, Math.floor(this.rpm * this.headroom));
     this.concurrency = Math.max(1, num(cfg.get('GEMINI_QUEUE_CONCURRENCY'), 2));
     this.max429WaitMs = num(cfg.get('GEMINI_MAX_429_WAIT_MS'), 10 * 60_000);
-    this.jobWaitMs = num(cfg.get('GEMINI_JOB_WAIT_MS'), 5 * 60_000);
+    this.jobWaitMs = num(cfg.get('GEMINI_JOB_WAIT_MS'), 8 * 60_000);
     this.tier = cfg.get<string>('GEMINI_TIER') === 'paid' ? 'paid' : 'free';
     this.allowRealContent = String(cfg.get('GEMINI_ALLOW_REAL_CONTENT')) === 'true';
     this.redisUrl = cfg.get<string>('REDIS_URL') || 'redis://localhost:6379';
+    const fb = (cfg.get<string>('GEMINI_FALLBACK_MODEL') ?? '').trim();
+    this.fallbackModel = fb && fb !== this.model ? fb : null;
+    this.fallbackRpd = num(cfg.get('GEMINI_FALLBACK_RPD'), 0) || this.rpd;
+    this.overloadWaitMs = Math.max(5_000, num(cfg.get('GEMINI_OVERLOAD_WAIT_MS'), 45_000));
+    this.overloadMaxRequeues = num(cfg.get('GEMINI_OVERLOAD_MAX_REQUEUES'), 4);
+  }
+
+  /** Thứ tự ưu tiên: model chính rồi model dự phòng (nếu có). */
+  get models(): string[] {
+    return this.fallbackModel ? [this.model, this.fallbackModel] : [this.model];
   }
 }
