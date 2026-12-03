@@ -16,6 +16,32 @@ export class DocumentFacade {
     private readonly contentFacade: ContentFacade,
   ) {}
 
+  /** Tài liệu của một lớp (id, tiêu đề, topic) cho giảng viên quản lý lớp đó; dùng để gom ngân hàng câu hỏi theo khoá học. */
+  async getClassDocuments(
+    classId: string,
+    user: AuthenticatedUser,
+  ): Promise<{ id: string; title: string; kcId: string | null }[]> {
+    await this.academicFacade.assertCanManageClass(classId, user);
+    const ids = await this.contentFacade.getDocumentIdsInClass(classId);
+    const documents = await this.documentRepository.findByIds(ids);
+    return documents.map((d) => ({ id: d.id, title: d.title, kcId: d.kcId }));
+  }
+
+  /** Tài liệu đích để import/export câu hỏi: giảng viên quản lý lớp, tài liệu thuộc lớp và đã gắn topic (KC). */
+  async getQuestionTarget(
+    classId: string,
+    documentId: string,
+    user: AuthenticatedUser,
+  ): Promise<{ documentId: string; kcId: string; title: string }> {
+    await this.academicFacade.assertCanManageClass(classId, user);
+    const [document] = await this.documentRepository.findByIds([documentId]);
+    if (!document || !(await this.contentFacade.isDocumentInClass(classId, documentId))) {
+      throw new NotFoundException('Document not found in this class');
+    }
+    if (!document.kcId) throw new BadRequestException('Tài liệu chưa gắn với topic nào');
+    return { documentId: document.id, kcId: document.kcId, title: document.title };
+  }
+
   /**
    * Kiểm tra giảng viên được sinh câu hỏi từ tài liệu này: quản lý lớp, tài liệu thuộc lớp (hoặc do chính họ upload), là file PDF
    * và đã gắn với một topic (KC). Chỉ PDF được gửi thẳng lên Gemini.

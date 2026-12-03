@@ -1,5 +1,5 @@
 import { Check, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@shared/components/ui/button';
 import { Input } from '@shared/components/ui/input';
 import { Card } from '@shared/components/ui/card';
@@ -8,13 +8,23 @@ import { DIFFICULTY_SCALE, QUESTION_TYPE_LABEL } from '../utils/difficulty-scale
 import type { DraftQuestion, ReviewDecision, UpdateQuestionRequest } from '../types/ai-generate.types';
 import { findDraftProblem } from '../utils/draft-validation';
 
+/** Unsaved edits of one card, reported so a bulk action can save them first. */
+export interface PendingEdit {
+  changes: UpdateQuestionRequest;
+  /** Why the edited question is not valid yet, or null. */
+  problem: string | null;
+}
+
 interface Props {
   question: DraftQuestion;
   index: number;
   busy: boolean;
   /** Resolves true when the changes were stored. */
   onSave: (changes: UpdateQuestionRequest) => Promise<boolean>;
-  onReview: (decision: ReviewDecision) => Promise<void>;
+  /** Omit for a question that is already in the bank: it can only be edited then. */
+  onReview?: (decision: ReviewDecision) => Promise<void>;
+  /** Called with the unsaved edits (or null when there are none) and with null on unmount. */
+  onEditsChange?: (id: string, edit: PendingEdit | null) => void;
 }
 
 const pagesLabel = (from: number | null, to: number | null): string | null => {
@@ -23,7 +33,7 @@ const pagesLabel = (from: number | null, to: number | null): string | null => {
 };
 
 /** One generated question: editable, shows where in the PDF it came from, and can be approved or rejected. */
-export const DraftQuestionCard = ({ question, index, busy, onSave, onReview }: Props) => {
+export const DraftQuestionCard = ({ question, index, busy, onSave, onReview, onEditsChange }: Props) => {
   const [stem, setStem] = useState(question.stem);
   const [code, setCode] = useState(question.codeSnippet ?? '');
   const [explanation, setExplanation] = useState(question.explanation ?? '');
@@ -43,8 +53,17 @@ export const DraftQuestionCard = ({ question, index, busy, onSave, onReview }: P
   const pages = pagesLabel(question.sourcePageFrom, question.sourcePageTo);
   const scale = DIFFICULTY_SCALE.find((d) => d.level === difficulty);
 
+  const changesKey = JSON.stringify(changes);
+  useEffect(() => {
+    onEditsChange?.(question.id, isDirty ? { changes, problem } : null);
+    // `changes` is rebuilt every render; `changesKey` stands in for its content.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question.id, changesKey, problem, isDirty]);
+  useEffect(() => () => onEditsChange?.(question.id, null), [question.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const save = () => onSave(changes);
   const approve = async () => {
+    if (!onReview) return;
     if (isDirty && !(await onSave(changes))) return;
     await onReview('approve');
   };
@@ -131,19 +150,23 @@ export const DraftQuestionCard = ({ question, index, busy, onSave, onReview }: P
       )}
       {problem && <p className="m-0 mt-2 text-xs text-destructive">{problem}</p>}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" size="sm" disabled={busy} onClick={() => void onReview('reject')}>
-          <X className="mr-1 h-4 w-4" />
-          Reject
-        </Button>
+        {onReview && (
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => void onReview('reject')}>
+            <X className="mr-1 h-4 w-4" />
+            Reject
+          </Button>
+        )}
         {isDirty && (
           <Button variant="outline" size="sm" disabled={busy || problem !== null} onClick={() => void save()}>
             Save changes
           </Button>
         )}
-        <Button size="sm" disabled={busy || problem !== null} onClick={() => void approve()}>
-          <Check className="mr-1 h-4 w-4" />
-          Approve
-        </Button>
+        {onReview && (
+          <Button size="sm" disabled={busy || problem !== null} onClick={() => void approve()}>
+            <Check className="mr-1 h-4 w-4" />
+            Approve
+          </Button>
+        )}
       </div>
     </Card>
   );

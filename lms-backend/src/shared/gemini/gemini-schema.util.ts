@@ -1,10 +1,13 @@
 import { z } from 'zod';
 
+// Bỏ minItems/maxItems/minimum/maximum: các giới hạn này (nhất là khi lồng nhau)
+// làm Gemini báo "constraint that has too many states for serving".
+// Ràng buộc vẫn được Zod kiểm tra lại ở GeminiService.parseAndValidate.
 const ALLOWED_KEYS = new Set([
   'type', 'format', 'description', 'nullable', 'enum', 'items', 'properties',
-  'required', 'minItems', 'maxItems', 'minimum', 'maximum', 'anyOf',
+  'required', 'anyOf',
 ]);
-const ALLOWED_FORMATS = new Set(['int32', 'int64', 'float', 'double', 'enum', 'date-time']);
+const ALLOWED_FORMATS = new Set(['enum']);
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function convert(node: any): any {
@@ -18,9 +21,6 @@ function convert(node: any): any {
       out.properties = Object.fromEntries(
         Object.entries(v as object).map(([name, sub]) => [name, convert(sub)]),
       );
-    } else if (k === 'minimum' || k === 'maximum') {
-      // zod xuất giới hạn safe-integer rất lớn cho số nguyên; Gemini không cần.
-      if (Math.abs(v as number) <= 2 ** 31) out[k] = v;
     } else if (k === 'format') {
       if (ALLOWED_FORMATS.has(v as string)) out.format = v;
     } else if (['enum', 'required', 'description', 'nullable'].includes(k)) out[k] = v;

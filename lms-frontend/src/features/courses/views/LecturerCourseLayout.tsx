@@ -10,6 +10,7 @@ const tabs = [
   { label: 'Course', to: '.', end: true },
   { label: 'Members', to: 'members' },
   { label: 'Grades', to: 'grades' },
+  { label: 'Question bank', to: 'question-bank' },
   { label: 'Competencies' },
 ];
 

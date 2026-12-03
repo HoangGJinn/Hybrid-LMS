@@ -1,4 +1,5 @@
 // Public API of the "documents" feature. Import from "@features/documents" outside this folder.
+export { DocumentFileView } from './components/DocumentFileView';
 export { useDocument } from './hooks/useDocument';
 export { useDocuments } from './hooks/useDocuments';
 export { useUploadDocument } from './hooks/useUploadDocument';

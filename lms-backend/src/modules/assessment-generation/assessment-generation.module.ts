@@ -13,6 +13,7 @@ import { QuizResultExport } from './entities/quiz-result-export.entity.js';
 import { QuestionOption } from './entities/question-option.entity.js';
 import { Question } from './entities/question.entity.js';
 import { QuestionImportBatch } from './entities/question-import-batch.entity.js';
+import { QuestionExcelService } from './services/question-excel.service.js';
 import { QuestionGenerationService } from './services/question-generation.service.js';
 import { QuestionReviewService } from './services/question-review.service.js';
 
@@ -34,7 +35,7 @@ import { QuestionReviewService } from './services/question-review.service.js';
     FileModule,
   ],
   controllers: [QuestionGenerationController],
-  providers: [QuestionGenerationService, QuestionReviewService],
+  providers: [QuestionGenerationService, QuestionReviewService, QuestionExcelService],
   exports: [],
 })
 export class AssessmentGenerationModule {}

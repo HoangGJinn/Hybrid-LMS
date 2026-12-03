@@ -3,10 +3,14 @@ import { aiGenerateService } from '../api/ai-generate.service';
 import { aiGenerateKeys } from '../api/queryKeys';
 import type { ReviewDecision, UpdateQuestionRequest } from '../types/ai-generate.types';
 
-/** Edit and approve/reject actions on drafts; both refresh the list of drafts still waiting. */
+/** Edit and approve/reject actions on drafts; both refresh the drafts still waiting and the question bank. */
 export const useReviewDrafts = (jobId: string) => {
   const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: aiGenerateKeys.drafts(jobId) });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: aiGenerateKeys.drafts(jobId) }),
+      queryClient.invalidateQueries({ queryKey: aiGenerateKeys.bankAll }),
+    ]);
   const update = useMutation({
     mutationFn: ({ id, changes }: { id: string; changes: UpdateQuestionRequest }) =>
       aiGenerateService.updateQuestion(id, changes),
