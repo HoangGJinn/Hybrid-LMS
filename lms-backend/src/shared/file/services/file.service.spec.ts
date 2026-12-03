@@ -276,12 +276,12 @@ describe('FileService', () => {
   });
 
   describe('assertOwnedReadyFile', () => {
-    it('should pass for a READY file of the owner', async () => {
+    it('should return the file when it is READY and owned by the user', async () => {
       mockRepository.findById.mockResolvedValue(buildFile(FileStatus.READY));
 
       await expect(
         service.assertOwnedReadyFile('file-1', 'lec-1'),
-      ).resolves.toBeUndefined();
+      ).resolves.toMatchObject({ id: 'file-1', fileType: 'application/pdf' });
     });
 
     it('should reject a PENDING file', async () => {
