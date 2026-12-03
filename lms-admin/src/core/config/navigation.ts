@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   BookOpen,
   GraduationCap,
+  Sparkles,
   LayoutDashboard,
   ScrollText,
   Users,
@@ -23,4 +24,5 @@ export const adminNav: NavItem[] = [
   { label: 'Import / Export', to: '/import-export', icon: ArrowLeftRight },
   { label: 'Audit Log', to: '/audit-logs', icon: ScrollText },
   { label: 'Monitoring', to: '/monitoring', icon: Activity },
+  { label: 'Gemini', to: '/gemini', icon: Sparkles },
 ];

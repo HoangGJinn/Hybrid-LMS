@@ -4,6 +4,9 @@ import { StudentCompetencyHistory } from './entities/student-competency-history.
 import { StudentKcMastery } from './entities/student-kc-mastery.entity.js';
 import { StudentKcReviewSchedule } from './entities/student-kc-review-schedule.entity.js';
 import { StudentSubjectCompetency } from './entities/student-subject-competency.entity.js';
+import { StudentAiFeedback } from './entities/student-ai-feedback.entity.js';
+import { StudentKcMasteryHistory } from './entities/student-kc-mastery-history.entity.js';
+import { Misconception } from './entities/misconception.entity.js';
 
 @Module({
   imports: [
@@ -12,6 +15,9 @@ import { StudentSubjectCompetency } from './entities/student-subject-competency.
       StudentKcMastery,
       StudentKcReviewSchedule,
       StudentSubjectCompetency,
+      Misconception,
+      StudentAiFeedback,
+      StudentKcMasteryHistory,
     ]),
   ],
   providers: [],

@@ -24,7 +24,9 @@ describe('FileFacade', () => {
   beforeEach(() => {
     fileService = {
       getDownloadLink: vi.fn().mockResolvedValue({ fileId: 'f-1' }),
-      assertOwnedReadyFile: vi.fn().mockResolvedValue(undefined),
+      assertOwnedReadyFile: vi
+        .fn()
+        .mockResolvedValue({ fileName: 'a.pdf', fileType: 'application/pdf' }),
       assertOwnedReadyFileOfPurpose: vi.fn().mockResolvedValue(undefined),
       deleteFile: vi.fn().mockResolvedValue(undefined),
       assertOwnedReadyFiles: vi.fn().mockResolvedValue(undefined),
@@ -46,7 +48,10 @@ describe('FileFacade', () => {
 
   it('delegates all file operations to FileService', async () => {
     expect(await facade.getDownloadLink('f-1')).toEqual({ fileId: 'f-1' });
-    await facade.assertOwnedReadyFile('f-1', 'u-1');
+    expect(await facade.assertOwnedReadyFile('f-1', 'u-1')).toEqual({
+      fileName: 'a.pdf',
+      fileType: 'application/pdf',
+    });
     await facade.assertOwnedReadyFileOfPurpose('f-1', 'u-1', FilePurpose.EXAM);
     await facade.deleteFile('f-1');
     await facade.assertOwnedReadyFiles(['f-1'], 'u-1');
@@ -63,4 +68,3 @@ describe('FileFacade', () => {
     expect(fileService.deleteFiles).toHaveBeenCalledWith(['f-1']);
   });
 });
-
