@@ -5,6 +5,8 @@ import { GeminiDataPolicyError } from './gemini.errors.js';
 import { GEMINI_TASKS, type GeminiKind } from './gemini.tasks.js';
 import { redisConnection } from './gemini-redis.util.js';
 import type { GeneratedFeedback } from './schemas/feedback.schema.js';
+import type { GeminiFileRef } from './gemini.types.js';
+import type { GeneratedPdfQuestions } from './schemas/pdf-question.schema.js';
 import type { GeneratedQuestions } from './schemas/question.schema.js';
 import type { GeneratedRoadmap } from './schemas/roadmap.schema.js';
 
@@ -15,10 +17,13 @@ export interface GeminiJobData {
   prompt: string;
   /** true = nội dung tổng hợp/giả lập, được phép gửi lên bậc miễn phí. */
   synthetic: boolean;
+  /** File đã upload lên Files API (chỉ là tham chiếu nhỏ, an toàn để đi qua Redis). */
+  file?: GeminiFileRef;
 }
 
 export interface GeminiResultMap {
   question: GeneratedQuestions;
+  pdf_question: GeneratedPdfQuestions;
   roadmap: GeneratedRoadmap;
   feedback: GeneratedFeedback;
 }
@@ -57,14 +62,14 @@ export class GeminiQueueService implements OnModuleInit, OnModuleDestroy {
   async run<K extends GeminiKind>(
     kind: K,
     prompt: string,
-    opts: { synthetic?: boolean } = {},
+    opts: { synthetic?: boolean; file?: GeminiFileRef } = {},
   ): Promise<GeminiResultMap[K]> {
     const synthetic = opts.synthetic ?? false;
     if (!synthetic && this.cfg.tier === 'free' && !this.cfg.allowRealContent) {
       throw new GeminiDataPolicyError();
     }
     if (!GEMINI_TASKS[kind]) throw new Error(`Kind không hợp lệ: ${kind}`);
-    const job = await this.queue.add(kind, { kind, prompt, synthetic });
+    const job = await this.queue.add(kind, { kind, prompt, synthetic, file: opts.file });
     return (await job.waitUntilFinished(this.events, this.cfg.jobWaitMs)) as GeminiResultMap[K];
   }
 

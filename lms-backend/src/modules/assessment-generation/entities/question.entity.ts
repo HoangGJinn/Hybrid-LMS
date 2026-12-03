@@ -18,6 +18,7 @@ import { QuestionImportBatch } from './question-import-batch.entity.js';
 import { QuestionOption } from './question-option.entity.js';
 import { QuestionStatus } from '../enums/question-status.enum.js';
 import { QuestionSource } from '../enums/question-source.enum.js';
+import { QuestionType } from '../enums/question-type.enum.js';
 import { BloomLevel } from '../enums/bloom-level.enum.js';
 
 /** Ngân hàng câu hỏi. Sinh viên chỉ được làm câu có status = approved. */
@@ -53,8 +54,27 @@ export class Question {
   @Column({ type: 'enum', enum: BloomLevel, nullable: true })
   bloom: BloomLevel | null;
 
+  @Column({
+    name: 'question_type',
+    type: 'enum',
+    enum: QuestionType,
+    default: QuestionType.MULTIPLE_CHOICE,
+  })
+  questionType: QuestionType;
+
   @Column({ type: 'text' })
   stem: string;
+
+  /** Chỉ có ở câu điền khuyết code: đoạn code chứa đúng một chỗ trống `____`. */
+  @Column({ name: 'code_snippet', type: 'text', nullable: true })
+  codeSnippet: string | null;
+
+  @Column({ name: 'code_language', type: 'varchar', length: 30, nullable: true })
+  codeLanguage: string | null;
+
+  /** Trích nguyên văn từ tài liệu làm căn cứ, để giảng viên đối chiếu khi duyệt. */
+  @Column({ name: 'source_quote', type: 'text', nullable: true })
+  sourceQuote: string | null;
 
   @Column({ type: 'text', nullable: true })
   explanation: string | null;

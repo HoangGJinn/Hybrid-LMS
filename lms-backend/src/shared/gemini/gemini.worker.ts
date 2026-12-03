@@ -40,7 +40,7 @@ export class GeminiWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   private async process(job: Job<GeminiJobData>): Promise<unknown> {
-    const { kind, prompt } = job.data;
+    const { kind, prompt, file } = job.data;
     const task = GEMINI_TASKS[kind];
 
     if (this.cfg.rpd) {
@@ -54,7 +54,7 @@ export class GeminiWorker implements OnModuleInit, OnModuleDestroy {
     }
 
     try {
-      return await this.gemini.callJson(prompt, task.schema, { kind, systemInstruction: task.systemInstruction });
+      return await this.gemini.callJson(prompt, task.schema, { kind, systemInstruction: task.systemInstruction, file });
     } catch (err) {
       if (err instanceof GeminiRateLimitError) {
         const wait = Math.min(err.retryAfterMs ?? 60_000, this.cfg.max429WaitMs);

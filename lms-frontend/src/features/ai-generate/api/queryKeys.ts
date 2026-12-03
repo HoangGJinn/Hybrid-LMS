@@ -1,8 +1,4 @@
 export const aiGenerateKeys = {
-  knowledgeComponents: (documentIds: string[]) =>
-    [
-      'ai-generate',
-      'knowledge-components',
-      ...[...documentIds].sort(),
-    ] as const,
+  job: (jobId: string) => ['ai-generate', 'job', jobId] as const,
+  drafts: (jobId: string) => ['ai-generate', 'drafts', jobId] as const,
 };

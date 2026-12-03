@@ -6,13 +6,27 @@ import {
 } from './gemini.errors.js';
 import { GeminiMetricsStore } from './gemini-metrics.store.js';
 import { toGeminiSchema } from './gemini-schema.util.js';
-import type { GeminiUsage } from './gemini.types.js';
+import type { GeminiFileRef, GeminiUsage } from './gemini.types.js';
 
 export interface CallJsonOptions {
   /** Nhãn để thống kê theo giai đoạn (question | roadmap | feedback ...). */
   kind?: string;
   systemInstruction?: string;
   temperature?: number;
+  /** File (PDF...) đã upload qua Files API, được đặt trước prompt trong cùng một lượt. */
+  file?: GeminiFileRef;
+}
+
+/** Gửi cả file PDF lớn nên cần timeout dài hơn cuộc gọi chỉ có text. */
+const FILE_CALL_MIN_TIMEOUT_MS = 120_000;
+const FILE_POLL_ATTEMPTS = 10;
+const FILE_POLL_INTERVAL_MS = 2_000;
+
+interface GeminiFileMeta {
+  name: string;
+  uri?: string;
+  mimeType?: string;
+  state?: 'PROCESSING' | 'ACTIVE' | 'FAILED';
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -53,6 +67,68 @@ export class GeminiService {
     }
   }
 
+  /**
+   * Đưa file lên Gemini Files API (resumable upload) rồi chờ file ACTIVE.
+   * Chỉ trả về tham chiếu; nội dung file không đi qua Redis/BullMQ. File trên Gemini tự hết hạn,
+   * nên mỗi lần sinh câu hỏi upload lại thay vì lưu uri lâu dài.
+   */
+  async uploadFile(data: Buffer, mimeType: string, displayName: string): Promise<GeminiFileRef> {
+    const base = new URL(this.cfg.baseUrl);
+    const startUrl = `${base.origin}/upload${base.pathname.replace(/\/$/, '')}/files`;
+    const signal = AbortSignal.timeout(Math.max(this.cfg.timeoutMs, FILE_CALL_MIN_TIMEOUT_MS));
+    const authHeader = { 'x-goog-api-key': this.cfg.apiKey };
+    try {
+      const start = await fetch(startUrl, {
+        method: 'POST',
+        headers: {
+          ...authHeader,
+          'content-type': 'application/json',
+          'x-goog-upload-protocol': 'resumable',
+          'x-goog-upload-command': 'start',
+          'x-goog-upload-header-content-length': String(data.length),
+          'x-goog-upload-header-content-type': mimeType,
+        },
+        body: JSON.stringify({ file: { display_name: displayName.slice(0, 120) } }),
+        signal,
+      });
+      if (!start.ok) throw await this.uploadError(start);
+      const uploadUrl = start.headers.get('x-goog-upload-url');
+      if (!uploadUrl) throw new GeminiTransientError('Files API không trả về upload URL');
+
+      const done = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: { 'x-goog-upload-offset': '0', 'x-goog-upload-command': 'upload, finalize' },
+        body: new Uint8Array(data),
+        signal,
+      });
+      if (!done.ok) throw await this.uploadError(done);
+      const uploaded = (await done.json().catch(() => ({}))) as { file?: GeminiFileMeta };
+      if (!uploaded.file?.uri || !uploaded.file.name) {
+        throw new GeminiTransientError('Files API trả về dữ liệu không hợp lệ');
+      }
+      let meta = uploaded.file;
+      for (let i = 0; meta.state === 'PROCESSING' && i < FILE_POLL_ATTEMPTS; i++) {
+        await sleep(FILE_POLL_INTERVAL_MS);
+        const res = await fetch(`${this.cfg.baseUrl}/${meta.name}`, { headers: authHeader, signal });
+        if (!res.ok) throw await this.uploadError(res);
+        meta = (await res.json()) as GeminiFileMeta;
+      }
+      if (meta.state === 'PROCESSING') throw new GeminiTransientError('Gemini xử lý file quá lâu');
+      if (meta.state === 'FAILED') throw new GeminiPermanentError('Gemini không đọc được file này');
+      return { uri: meta.uri!, mimeType: meta.mimeType ?? mimeType };
+    } catch (err) {
+      if (err instanceof GeminiRateLimitError || err instanceof GeminiPermanentError || err instanceof GeminiTransientError) {
+        throw err;
+      }
+      throw new GeminiTransientError(`Upload file lên Gemini thất bại: ${(err as Error).message}`);
+    }
+  }
+
+  private async uploadError(res: Response): Promise<Error> {
+    const data = (await res.json().catch(() => ({}))) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    return this.mapHttpError(res.status, data?.error?.message ?? `HTTP ${res.status}`, data, res.headers.get('retry-after'));
+  }
+
   /** Exponential backoff + full jitter. */
   private backoffMs(attempt: number): number {
     const cap = Math.min(this.cfg.backoffMaxMs, this.cfg.backoffBaseMs * 2 ** attempt);
@@ -84,7 +160,15 @@ export class GeminiService {
   ): Promise<string> {
     const url = `${this.cfg.baseUrl}/models/${encodeURIComponent(this.cfg.model)}:generateContent`;
     const body = {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            ...(opts.file ? [{ fileData: { mimeType: opts.file.mimeType, fileUri: opts.file.uri } }] : []),
+            { text: prompt },
+          ],
+        },
+      ],
       ...(opts.systemInstruction && { systemInstruction: { parts: [{ text: opts.systemInstruction }] } }),
       generationConfig: {
         responseMimeType: 'application/json',
@@ -92,6 +176,7 @@ export class GeminiService {
         temperature: opts.temperature ?? 0.4,
       },
     };
+    const timeoutMs = opts.file ? Math.max(this.cfg.timeoutMs, FILE_CALL_MIN_TIMEOUT_MS) : this.cfg.timeoutMs;
     const started = Date.now();
     const usage: GeminiUsage = { promptTokens: 0, outputTokens: 0, thoughtsTokens: 0, totalTokens: 0 };
     let status = 0;
@@ -101,7 +186,7 @@ export class GeminiService {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': this.cfg.apiKey },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(this.cfg.timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       status = res.status;
       const data = (await res.json().catch(() => ({}))) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -137,7 +222,7 @@ export class GeminiService {
         throw err;
       }
       const name = (err as Error).name;
-      throw new GeminiTransientError(name === 'TimeoutError' || name === 'AbortError' ? `Timeout sau ${this.cfg.timeoutMs}ms` : `Lỗi mạng: ${(err as Error).message}`);
+      throw new GeminiTransientError(name === 'TimeoutError' || name === 'AbortError' ? `Timeout sau ${timeoutMs}ms` : `Lỗi mạng: ${(err as Error).message}`);
     } finally {
       const latencyMs = Date.now() - started;
       this.logger.log(

@@ -44,10 +44,15 @@ export const mockQuizzes: QuizInstance[] = [
 export const mockGenerationJobs: GenerationJob[] = [
   {
     id: 'job1',
-    classId: 'c1',
-    documentIds: ['d2'],
-    numQuestions: 3,
     status: 'COMPLETED',
+    classId: 'c1',
+    documentId: 'd2',
+    numQuestions: 3,
+    createdCount: 3,
+    skippedCount: 0,
+    needsAttention: false,
+    error: null,
     createdAt: '2026-10-10T07:55:00Z',
+    finishedAt: '2026-10-10T07:56:00Z',
   },
 ];

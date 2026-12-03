@@ -45,3 +45,9 @@ export interface GeminiStatsResponse {
   /** Ngày/giờ reset RPD theo giờ Pacific của Google. */
   quotaDayTimezone?: string;
 }
+
+/** Tham chiếu tới file đã đưa lên Gemini Files API (file tự hết hạn sau một thời gian). */
+export interface GeminiFileRef {
+  uri: string;
+  mimeType: string;
+}
