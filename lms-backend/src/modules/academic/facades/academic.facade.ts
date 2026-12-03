@@ -48,6 +48,19 @@ export class AcademicFacade {
     this.classAccessPolicy.assertCanManage(cls, user);
   }
 
+  /**
+ * Like assertCanManageClass, and returns the subject the class teaches, so a caller that
+ * needs both does not load the class twice.
+ */
+  async getSubjectIdOfManagedClass(
+    classId: string,
+    user: AuthenticatedUser,
+  ): Promise<string> {
+    const cls = await this.classService.findById(classId);
+    this.classAccessPolicy.assertCanManage(cls, user);
+    return cls.subjectId;
+  }
+
   async getClassById(id: string): Promise<ClassView> {
     const cls = await this.classService.findById(id);
     const count = await this.classService.countStudents(id);
