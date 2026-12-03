@@ -1,30 +1,72 @@
-export type QuizInstanceStatus =
-  'CREATED' | 'IN_PROGRESS' | 'SUBMITTED' | 'GRADED';
-export type Difficulty = 'EASY' | 'MEDIUM' | 'HARD';
+export type QuizSessionStatus = 'CREATED' | 'IN_PROGRESS' | 'SUBMITTED' | 'EVALUATED';
+export type QuestionType = 'multiple_choice' | 'code_fill';
 
-export interface QuizQuestion {
+export interface QuizOption {
   id: string;
-  content: string;
-  options: string[];
-  correctIndex: number;
-  kcId: string;
-  explanation: string;
+  text: string;
 }
 
-export interface QuizInstance {
+/**
+ * One question of a practice quiz. The answer fields stay null until the student answers that question
+ * (or finishes the quiz), so the API never leaks the answer of a question that was not done yet.
+ */
+export interface QuizQuestion {
+  /** Id of the question inside this quiz (not the question bank id). Send it back when submitting. */
   id: string;
-  generationJobId: string;
-  studentId: string;
+  type: QuestionType;
+  difficulty: number;
+  stem: string;
+  codeSnippet: string | null;
+  codeLanguage: string | null;
+  options: QuizOption[];
+  correctOptionId: string | null;
+  selectedOptionId: string | null;
+  isCorrect: boolean | null;
+  explanation: string | null;
+}
+
+export interface QuizSession {
+  id: string;
   title: string;
-  targetDifficulty: Difficulty;
+  type: string;
+  status: QuizSessionStatus;
   numQuestions: number;
-  status: QuizInstanceStatus;
+  /** Questions answered so far. */
+  answeredCount: number;
+  correctCount: number;
+  /** Score out of 10; null until the quiz is finished. */
   score: number | null;
   createdAt: string;
+  endedAt: string | null;
   questions: QuizQuestion[];
 }
 
+export interface QuizSessionSummary {
+  id: string;
+  status: QuizSessionStatus;
+  numQuestions: number | null;
+  score: number | null;
+  createdAt: string;
+  endedAt: string | null;
+}
+
+/** What the document page needs to show the practice panel. */
+export interface PracticeInfo {
+  availableQuestions: number;
+  minQuestions: number;
+  maxQuestions: number;
+  defaultQuestions: number;
+  recentSessions: QuizSessionSummary[];
+}
+
+export interface StartQuizRequest {
+  classId: string;
+  documentId: string;
+  numQuestions?: number;
+}
+
+/** One answer, graded by the server as soon as it is sent. */
 export interface QuizAnswer {
   questionId: string;
-  selectedIndex: number;
+  optionId: string;
 }

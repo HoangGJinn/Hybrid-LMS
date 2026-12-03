@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { FileModule } from '../../shared/file/file.module.js';
 import { DocumentModule } from '../document/document.module.js';
 import { QuestionGenerationController } from './controllers/question-generation.controller.js';
+import { QuizSessionController } from './controllers/quiz-session.controller.js';
 import { GenerationJob } from './entities/generation-job.entity.js';
 import { LlmPromptLog } from './entities/llm-prompt-log.entity.js';
 import { QuestionDistraction } from './entities/question-distraction.entity.js';
@@ -16,6 +17,7 @@ import { QuestionImportBatch } from './entities/question-import-batch.entity.js'
 import { QuestionExcelService } from './services/question-excel.service.js';
 import { QuestionGenerationService } from './services/question-generation.service.js';
 import { QuestionReviewService } from './services/question-review.service.js';
+import { QuizSessionService } from './services/quiz-session.service.js';
 
 @Module({
   imports: [
@@ -34,8 +36,8 @@ import { QuestionReviewService } from './services/question-review.service.js';
     DocumentModule,
     FileModule,
   ],
-  controllers: [QuestionGenerationController],
-  providers: [QuestionGenerationService, QuestionReviewService, QuestionExcelService],
+  controllers: [QuestionGenerationController, QuizSessionController],
+  providers: [QuestionGenerationService, QuestionReviewService, QuestionExcelService, QuizSessionService],
   exports: [],
 })
 export class AssessmentGenerationModule {}
