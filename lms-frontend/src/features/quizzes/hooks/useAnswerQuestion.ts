@@ -1,0 +1,24 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { quizService } from '../api/quiz.service';
+import { quizKeys } from '../api/queryKeys';
+import type { QuizAnswer, QuizSession } from '../types/quizzes.types';
+
+/** Answers one question. The graded question replaces the old one in the cached quiz, so the page updates by itself. */
+export const useAnswerQuestion = (quizId: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (answer: QuizAnswer) => quizService.answer(quizId, answer),
+    onSuccess: (graded) => {
+      queryClient.setQueryData<QuizSession | null>(quizKeys.detail(quizId), (quiz) => {
+        if (!quiz) return quiz;
+        const questions = quiz.questions.map((q) => (q.id === graded.id ? graded : q));
+        return {
+          ...quiz,
+          questions,
+          answeredCount: questions.filter((q) => q.selectedOptionId !== null).length,
+          correctCount: questions.filter((q) => q.isCorrect).length,
+        };
+      });
+    },
+  });
+};

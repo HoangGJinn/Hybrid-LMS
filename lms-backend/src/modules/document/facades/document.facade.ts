@@ -42,6 +42,21 @@ export class DocumentFacade {
     return { documentId: document.id, kcId: document.kcId, title: document.title };
   }
 
+  /** Tài liệu để sinh viên ôn tập: người xem được lớp, tài liệu thuộc lớp và đã gắn topic (KC). */
+  async getPracticeTarget(
+    classId: string,
+    documentId: string,
+    user: AuthenticatedUser,
+  ): Promise<{ documentId: string; kcId: string; title: string }> {
+    await this.academicFacade.assertCanViewClass(classId, user);
+    const [document] = await this.documentRepository.findByIds([documentId]);
+    if (!document || !(await this.contentFacade.isDocumentInClass(classId, documentId))) {
+      throw new NotFoundException('Document not found in this class');
+    }
+    if (!document.kcId) throw new BadRequestException('Tài liệu chưa gắn với topic nào');
+    return { documentId: document.id, kcId: document.kcId, title: document.title };
+  }
+
   /**
    * Kiểm tra giảng viên được sinh câu hỏi từ tài liệu này: quản lý lớp, tài liệu thuộc lớp (hoặc do chính họ upload), là file PDF
    * và đã gắn với một topic (KC). Chỉ PDF được gửi thẳng lên Gemini.

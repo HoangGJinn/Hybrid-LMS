@@ -1,7 +1,25 @@
 import type { GenerationJob } from '@features/ai-generate';
-import type { QuizInstance } from '@features/quizzes';
+export interface MockQuiz {
+  id: string;
+  generationJobId: string;
+  studentId: string;
+  title: string;
+  targetDifficulty: 'EASY' | 'MEDIUM' | 'HARD';
+  numQuestions: number;
+  status: 'CREATED' | 'IN_PROGRESS' | 'SUBMITTED' | 'GRADED';
+  score: number | null;
+  createdAt: string;
+  questions: {
+    id: string;
+    content: string;
+    options: string[];
+    correctIndex: number;
+    kcId: string;
+    explanation: string;
+  }[];
+}
 
-export const mockQuizzes: QuizInstance[] = [
+export const mockQuizzes: MockQuiz[] = [
   {
     id: 'q1',
     generationJobId: 'job1',
