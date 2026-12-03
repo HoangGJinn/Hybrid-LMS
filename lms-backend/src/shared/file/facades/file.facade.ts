@@ -8,6 +8,8 @@ import type { OwnedFileInfo } from '../types/owned-file-info.type.js';
 
 export type { StorageHealthStatus };
 
+export type { StorageHealthStatus };
+
 /** Public entry point of the file module; other modules must not use FileService directly. */
 @Injectable()
 export class FileFacade {
