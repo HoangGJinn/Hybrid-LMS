@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
+import type { CellValue, Worksheet } from 'exceljs';
 import { Download, Search } from 'lucide-react';
 import { Button } from '@shared/components/ui/button';
 import { Input } from '@shared/components/ui/input';
 import { Skeleton } from '@shared/components/ui/skeleton';
 import { cn } from '@shared/utils/cn';
+import { parseCsv } from '@shared/utils/csv';
 
 interface SpreadsheetViewerProps {
   url: string;
   title: string;
+}
+
+interface ParsedSheet {
+  name: string;
+  rows: string[][];
 }
 
 const toExcelColName = (index: number): string => {
@@ -21,12 +27,79 @@ const toExcelColName = (index: number): string => {
   return col;
 };
 
+const cellToText = (value: CellValue | undefined): string => {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if ('richText' in value) {
+    return value.richText.map((part) => part.text).join('');
+  }
+  if ('text' in value) return cellToText(value.text);
+  if ('result' in value) return cellToText(value.result);
+  if ('error' in value) return String(value.error);
+  return '';
+};
+
+const sheetToRows = (sheet: Worksheet): string[][] => {
+  const records: string[][] = [];
+  sheet.eachRow({ includeEmpty: true }, (row, rowNumber) => {
+    const cells: string[] = [];
+    row.eachCell({ includeEmpty: true }, (cell, columnNumber) => {
+      cells[columnNumber - 1] = cellToText(cell.value);
+    });
+    records[rowNumber - 1] = Array.from(cells, (cell) => cell ?? '');
+  });
+  return Array.from(records, (record) => record ?? []);
+};
+
+const isZipArchive = (bytes: Uint8Array): boolean =>
+  bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b;
+
+const isLegacyXlsBinary = (bytes: Uint8Array): boolean =>
+  bytes.length >= 4 &&
+  bytes[0] === 0xd0 &&
+  bytes[1] === 0xcf &&
+  bytes[2] === 0x11 &&
+  bytes[3] === 0xe0;
+
+const parseSpreadsheetBuffer = async (
+  buffer: ArrayBuffer,
+  contentType: string,
+): Promise<ParsedSheet[]> => {
+  const bytes = new Uint8Array(buffer);
+
+  if (isLegacyXlsBinary(bytes)) {
+    throw new Error('Legacy .xls binary format is not supported for preview');
+  }
+
+  const isXlsx =
+    isZipArchive(bytes) ||
+    contentType.includes('spreadsheetml') ||
+    contentType.includes('openxmlformats');
+
+  if (isXlsx) {
+    const { default: ExcelJS } = await import('exceljs');
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    return workbook.worksheets.map((sheet) => ({
+      name: sheet.name,
+      rows: sheetToRows(sheet),
+    }));
+  }
+
+  const text = new TextDecoder('utf-8').decode(bytes);
+  return [{ name: 'Sheet1', rows: parseCsv(text) }];
+};
+
 const SpreadsheetViewer = ({ url, title }: SpreadsheetViewerProps) => (
   <SpreadsheetViewerInner key={url} url={url} title={title} />
 );
 
 const SpreadsheetViewerInner = ({ url, title }: SpreadsheetViewerProps) => {
-  const [workbook, setWorkbook] = useState<XLSX.WorkBook | null>(null);
+  const [sheets, setSheets] = useState<ParsedSheet[]>([]);
   const [activeSheet, setActiveSheet] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -46,9 +119,11 @@ const SpreadsheetViewerInner = ({ url, title }: SpreadsheetViewerProps) => {
         }
         const buffer = await res.arrayBuffer();
         if (!isActive) return;
-        const wb = XLSX.read(buffer, { type: 'array' });
-        setWorkbook(wb);
-        setActiveSheet(wb.SheetNames[0] ?? '');
+        const contentType = res.headers.get('content-type') ?? '';
+        const parsedSheets = await parseSpreadsheetBuffer(buffer, contentType);
+        if (!isActive) return;
+        setSheets(parsedSheets);
+        setActiveSheet(parsedSheets[0]?.name ?? '');
       } catch (err) {
         if (!isActive || controller.signal.aborted) return;
         setError(
@@ -66,26 +141,19 @@ const SpreadsheetViewerInner = ({ url, title }: SpreadsheetViewerProps) => {
     };
   }, [url]);
 
-  const sheetNames = workbook?.SheetNames ?? [];
+  const sheetNames = useMemo(() => sheets.map((s) => s.name), [sheets]);
 
   const { rows, maxCols } = useMemo(() => {
-    if (!workbook || !activeSheet || !workbook.Sheets[activeSheet]) {
+    const current = sheets.find((s) => s.name === activeSheet);
+    if (!current) {
       return { rows: [] as string[][], maxCols: 0 };
     }
-    const rawRows = XLSX.utils.sheet_to_json<unknown[]>(
-      workbook.Sheets[activeSheet],
-      { header: 1, defval: '' },
-    );
     let cols = 0;
-    const normalized = rawRows.map((row) => {
-      const arr = Array.isArray(row) ? row : [];
-      if (arr.length > cols) cols = arr.length;
-      return arr.map((cell) =>
-        cell === null || cell === undefined ? '' : String(cell),
-      );
-    });
-    return { rows: normalized, maxCols: Math.max(cols, 1) };
-  }, [workbook, activeSheet]);
+    for (const row of current.rows) {
+      if (row.length > cols) cols = row.length;
+    }
+    return { rows: current.rows, maxCols: Math.max(cols, 1) };
+  }, [sheets, activeSheet]);
 
   const filteredRowEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
