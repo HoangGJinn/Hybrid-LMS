@@ -19,7 +19,7 @@ import { countBlanks, findOptionProblem } from '../utils/question-draft.util.js'
 
 const DEFAULT_PAGE_SIZE = 50;
 
-/** Giảng viên xem, sửa và duyệt câu hỏi nháp; chỉ câu APPROVED mới thuộc ngân hàng câu hỏi. */
+/** Giảng viên xem, sửa và duyệt câu hỏi nháp; chỉ câu APPROVED mới thuộc ngân hàng câu hỏi (và vẫn sửa được). */
 @Injectable()
 export class QuestionReviewService {
   constructor(@InjectRepository(Question) private readonly questions: Repository<Question>) {}
@@ -29,17 +29,20 @@ export class QuestionReviewService {
     user: AuthenticatedUser,
   ): Promise<{ items: QuestionDraftView[]; total: number }> {
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
+    const status = query.status ?? QuestionStatus.DRAFT;
+    // Ngân hàng câu hỏi: câu mới duyệt/tạo hiện lên đầu; hàng chờ duyệt giữ thứ tự sinh.
+    const direction = status === QuestionStatus.APPROVED ? 'DESC' : 'ASC';
     const qb = this.questions
       .createQueryBuilder('q')
       .leftJoinAndSelect('q.options', 'option')
       .leftJoinAndSelect('q.sourceSegment', 'segment')
-      .where('q.status = :status', { status: query.status ?? QuestionStatus.DRAFT });
+      .where('q.status = :status', { status });
     if (query.kcId) qb.andWhere('q.kcId = :kcId', { kcId: query.kcId });
     if (query.jobId) qb.andWhere('q.generationJobId = :jobId', { jobId: query.jobId });
     if (user.role !== Role.ADMIN) qb.andWhere('q.createdBy = :userId', { userId: user.id });
     const [rows, total] = await qb
-      .orderBy('q.createdAt', 'ASC')
-      .addOrderBy('q.id', 'ASC')
+      .orderBy('q.createdAt', direction)
+      .addOrderBy('q.id', direction)
       .addOrderBy('option.orderIndex', 'ASC')
       .skip(((query.page ?? 1) - 1) * limit)
       .take(limit)
@@ -47,12 +50,30 @@ export class QuestionReviewService {
     return { items: rows.map((q) => QuestionDraftView.from(q)), total };
   }
 
+  /** Các chủ đề (KC) đang có câu đã duyệt trong ngân hàng, kèm số câu, để lọc ngân hàng theo chủ đề. */
+  async listBankTopics(user: AuthenticatedUser): Promise<{ kcId: string; name: string; count: number }[]> {
+    const qb = this.questions
+      .createQueryBuilder('q')
+      .innerJoin('q.knowledgeComponent', 'kc')
+      .select('kc.id', 'kcId')
+      .addSelect('kc.name', 'name')
+      .addSelect('COUNT(q.id)', 'count')
+      .where('q.status = :status', { status: QuestionStatus.APPROVED })
+      .groupBy('kc.id')
+      .addGroupBy('kc.name')
+      .orderBy('kc.name', 'ASC');
+    if (user.role !== Role.ADMIN) qb.andWhere('q.createdBy = :userId', { userId: user.id });
+    const rows = await qb.getRawMany<{ kcId: string; name: string; count: string }>();
+    return rows.map((r) => ({ kcId: r.kcId, name: r.name, count: Number(r.count) }));
+  }
+
   async update(id: string, dto: UpdateQuestionDto, user: AuthenticatedUser): Promise<QuestionDraftView> {
     return this.questions.manager.transaction(async (manager) => {
       const question = await manager.findOne(Question, { where: { id }, relations: { options: true, sourceSegment: true } });
       if (!question || !this.canReview(question, user)) throw new NotFoundException('Question not found');
-      if (question.status !== QuestionStatus.DRAFT) {
-        throw new ConflictException('Chỉ sửa được câu hỏi đang chờ duyệt');
+      // Câu nháp và câu đã duyệt (ngân hàng câu hỏi) đều sửa được; câu đã loại thì không.
+      if (question.status === QuestionStatus.REJECTED) {
+        throw new ConflictException('Không sửa được câu hỏi đã bị loại');
       }
       if (dto.stem !== undefined) question.stem = dto.stem;
       if (dto.explanation !== undefined) question.explanation = dto.explanation;

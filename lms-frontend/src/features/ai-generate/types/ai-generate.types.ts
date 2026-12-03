@@ -70,3 +70,10 @@ export interface UpdateQuestionRequest {
   difficulty?: number;
   options?: { text: string; isCorrect: boolean }[];
 }
+
+/** A topic (knowledge component) that has approved questions, with how many. */
+export interface BankTopic {
+  kcId: string;
+  name: string;
+  count: number;
+}

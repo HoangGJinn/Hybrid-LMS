@@ -2,6 +2,7 @@ import { get, patch, post } from '@core/api/http';
 import { USE_MOCK } from '@core/config/env';
 import { delay } from '@core/mocks';
 import type {
+  BankTopic,
   DraftQuestion,
   DraftQuestionPage,
   GenerationJob,
@@ -74,6 +75,21 @@ export const aiGenerateService = {
     USE_MOCK
       ? delay({ items: mockStore.filter((q) => q.status === 'draft'), total: mockStore.length })
       : get(`${BASE}/questions`, { jobId, status: 'draft' }),
+
+  /** Approved questions, newest first, optionally of one topic (kcId). Only these are in the question bank. */
+  getBank: (page: number, limit: number, kcId: string): Promise<DraftQuestionPage> => {
+    if (!USE_MOCK) return get(`${BASE}/questions`, { status: 'approved', page, limit, ...(kcId && { kcId }) });
+    const approved = mockStore.filter((q) => q.status === 'approved' && (!kcId || q.kcId === kcId)).reverse();
+    return delay({ items: approved.slice((page - 1) * limit, page * limit), total: approved.length });
+  },
+
+  /** Topics that currently have approved questions, for the bank filter. */
+  getBankTopics: (): Promise<BankTopic[]> => {
+    if (!USE_MOCK) return get(`${BASE}/questions/topics`);
+    const counts = new Map<string, number>();
+    mockStore.filter((q) => q.status === 'approved').forEach((q) => counts.set(q.kcId, (counts.get(q.kcId) ?? 0) + 1));
+    return delay([...counts].map(([kcId, count]) => ({ kcId, name: `Topic ${kcId}`, count })));
+  },
 
   updateQuestion: (id: string, changes: UpdateQuestionRequest): Promise<DraftQuestion> => {
     if (!USE_MOCK) return patch(`${BASE}/questions/${id}`, changes);

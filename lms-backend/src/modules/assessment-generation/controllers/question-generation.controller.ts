@@ -53,6 +53,13 @@ export class QuestionGenerationController {
     return this.review.list(query, user);
   }
 
+  /** Chủ đề (KC) có câu đã duyệt trong ngân hàng, để lọc ngân hàng câu hỏi. */
+  @Get('questions/topics')
+  @Auth(Role.LECTURER, Role.ADMIN)
+  listBankTopics(@CurrentUser() user: AuthenticatedUser): Promise<{ kcId: string; name: string; count: number }[]> {
+    return this.review.listBankTopics(user);
+  }
+
   /** Duyệt (approve) hoặc loại (reject) một hay nhiều câu nháp. */
   @Post('questions/review')
   @Auth(Role.LECTURER, Role.ADMIN)

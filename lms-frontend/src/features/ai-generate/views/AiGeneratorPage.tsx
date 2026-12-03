@@ -1,5 +1,5 @@
 import { toast } from 'sonner';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Check, FileText, Loader2, Sparkles, Upload } from 'lucide-react';
 import { AsyncView } from '@shared/components/AsyncView';
 import { EmptyState } from '@shared/components/EmptyState';
@@ -19,7 +19,8 @@ import {
   validateDocumentFile,
   type LmsDocumentSummary,
 } from '@features/documents';
-import { DraftQuestionCard } from '../components/DraftQuestionCard';
+import { DraftQuestionCard, type PendingEdit } from '../components/DraftQuestionCard';
+import { QuestionBankSection } from '../components/QuestionBankSection';
 import {
   DIFFICULTY_SCALE,
   MAX_QUESTIONS_PER_JOB,
@@ -38,6 +39,12 @@ const PDF_TYPE = 'application/pdf';
 const toggle = <T,>(items: T[], item: T): T[] =>
   items.includes(item) ? items.filter((x) => x !== item) : [...items, item];
 
+/** The review endpoint accepts at most this many ids per call. */
+const REVIEW_BATCH_SIZE = 100;
+
+const chunk = <T,>(items: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+
 const isPdfName = (fileName: string) => fileName.toLowerCase().endsWith('.pdf');
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong');
 
@@ -53,6 +60,12 @@ const AiGeneratorPage = () => {
   const [jobId, setJobId] = useState<string | null>(null);
   const [reviewed, setReviewed] = useState({ approve: 0, reject: 0 });
   const fileInput = useRef<HTMLInputElement>(null);
+  /** Unsaved edits of the draft cards, by question id; read when approving everything at once. */
+  const edits = useRef(new Map<string, PendingEdit>());
+  const trackEdit = useCallback((id: string, edit: PendingEdit | null) => {
+    if (edit) edits.current.set(id, edit);
+    else edits.current.delete(id);
+  }, []);
 
   const docs = toAsyncState(useDocuments(classId));
   const upload = useUploadDocument();
@@ -109,6 +122,30 @@ const AiGeneratorPage = () => {
     try {
       const { updated } = await review.mutateAsync({ ids: [id], decision });
       setReviewed((count) => ({ ...count, [decision]: count[decision] + updated }));
+    } catch (error) {
+      toast.error(errorText(error));
+    }
+  };
+
+  /** Saves any unsaved edits, then approves every draft still waiting; nothing is sent if one edit is invalid. */
+  const handleApproveAll = async (): Promise<void> => {
+    const ids = (drafts.data?.items ?? []).map((q) => q.id);
+    const unsaved = ids.flatMap((id) => {
+      const edit = edits.current.get(id);
+      return edit ? [{ id, edit }] : [];
+    });
+    if (unsaved.some(({ edit }) => edit.problem !== null)) {
+      return void toast.error('Fix the questions marked in red before approving everything');
+    }
+    try {
+      for (const { id, edit } of unsaved) await update.mutateAsync({ id, changes: edit.changes });
+      let approved = 0;
+      for (const batch of chunk(ids, REVIEW_BATCH_SIZE)) {
+        const { updated } = await review.mutateAsync({ ids: batch, decision: 'approve' });
+        approved += updated;
+      }
+      setReviewed((count) => ({ ...count, approve: count.approve + approved }));
+      toast.success(`${approved} question${approved === 1 ? '' : 's'} added to the question bank`);
     } catch (error) {
       toast.error(errorText(error));
     }
@@ -345,12 +382,18 @@ const AiGeneratorPage = () => {
             </Card>
           ) : (
             <>
-              <p className="m-0 text-sm text-muted-foreground">
-                {pending.length} draft question{pending.length === 1 ? '' : 's'} waiting. Nothing enters the question
-                bank until you approve it.
-                {(job.data?.skippedCount ?? 0) > 0 &&
-                  ` ${job.data?.skippedCount} generated question(s) were dropped because they failed validation.`}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="m-0 text-sm text-muted-foreground">
+                  {pending.length} draft question{pending.length === 1 ? '' : 's'} waiting. Nothing enters the question
+                  bank until you approve it.
+                  {(job.data?.skippedCount ?? 0) > 0 &&
+                    ` ${job.data?.skippedCount} generated question(s) were dropped because they failed validation.`}
+                </p>
+                <Button disabled={busy || pending.length === 0} onClick={() => void handleApproveAll()}>
+                  {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
+                  Approve all ({pending.length})
+                </Button>
+              </div>
               {pending.map((q, i) => (
                 <DraftQuestionCard
                   key={q.id}
@@ -359,12 +402,14 @@ const AiGeneratorPage = () => {
                   busy={busy}
                   onSave={(changes) => handleSave(q.id, changes)}
                   onReview={(decision) => handleReview(q.id, decision)}
+                  onEditsChange={trackEdit}
                 />
               ))}
             </>
           )}
         </div>
       )}
+      {step === 0 && <QuestionBankSection />}
     </div>
   );
 };
