@@ -1,23 +1,33 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { aiGenerateService } from '../api/ai-generate.service';
 import { aiGenerateKeys } from '../api/queryKeys';
-import type { UpdateQuestionRequest } from '../types/ai-generate.types';
+import type { BankFilter, UpdateQuestionRequest } from '../types/ai-generate.types';
 
-export const BANK_PAGE_SIZE = 10;
+export const BANK_PAGE_SIZE = 20;
 
-/** One page of approved questions (the question bank), newest first; kcId '' means every topic. */
-export const useQuestionBank = (page: number, kcId: string) =>
+/** One page of approved questions (the question bank), newest first, narrowed by class / topic / document. */
+export const useQuestionBank = (page: number, filter: BankFilter, enabled = true) =>
   useQuery({
-    queryKey: aiGenerateKeys.bank(kcId, page),
-    queryFn: () => aiGenerateService.getBank(page, BANK_PAGE_SIZE, kcId),
+    queryKey: aiGenerateKeys.bank(filter, page),
+    queryFn: () => aiGenerateService.getBank(page, BANK_PAGE_SIZE, filter),
     placeholderData: keepPreviousData,
+    enabled,
   });
 
 /** Topics that have approved questions, with their counts (for the bank filter). */
-export const useBankTopics = () =>
+export const useBankTopics = (classId: string) =>
   useQuery({
-    queryKey: aiGenerateKeys.bankTopics,
-    queryFn: () => aiGenerateService.getBankTopics(),
+    queryKey: aiGenerateKeys.bankTopics(classId),
+    queryFn: () => aiGenerateService.getBankTopics(classId),
+    enabled: classId !== '',
+  });
+
+/** Documents of a class with how many approved questions each has. */
+export const useBankDocuments = (classId: string) =>
+  useQuery({
+    queryKey: aiGenerateKeys.bankDocuments(classId),
+    queryFn: () => aiGenerateService.getBankDocuments(classId),
+    enabled: classId !== '',
   });
 
 /** Edits a question that is already in the bank. */

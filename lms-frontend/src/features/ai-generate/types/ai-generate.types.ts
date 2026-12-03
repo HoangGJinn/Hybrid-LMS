@@ -56,6 +56,10 @@ export interface DraftQuestion {
   sourceQuote: string | null;
   isEdited: boolean;
   createdAt: string;
+  /** Document the question was generated from; null for imported or hand-written questions. */
+  documentId?: string | null;
+  /** Name of the topic (knowledge component). */
+  kcName?: string | null;
 }
 
 export interface DraftQuestionPage {
@@ -76,4 +80,25 @@ export interface BankTopic {
   kcId: string;
   name: string;
   count: number;
+}
+/** A document of a class with how many approved questions came from it. */
+export interface BankDocument {
+  documentId: string;
+  title: string;
+  count: number;
+}
+
+/** What narrows the question bank: a class (course), a topic and/or one document. */
+export interface BankFilter {
+  classId?: string;
+  kcId?: string;
+  documentId?: string;
+}
+
+/** What an Excel import did: how many questions entered the bank and which rows were skipped. */
+export interface ImportResult {
+  total: number;
+  imported: number;
+  duplicates: number;
+  errors: { row: number; reason: string }[];
 }

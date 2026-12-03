@@ -99,6 +99,16 @@ export class ListQuestionsQueryDto {
   @IsUUID()
   readonly jobId?: string;
 
+  /** Lọc theo lớp (khoá học): chỉ câu của tài liệu thuộc lớp này. */
+  @IsOptional()
+  @IsUUID()
+  readonly classId?: string;
+
+  /** Lọc theo một tài liệu (qua đoạn nguồn của câu hỏi). */
+  @IsOptional()
+  @IsUUID()
+  readonly documentId?: string;
+
   @IsOptional()
   @IsEnum(QuestionStatus)
   readonly status?: QuestionStatus;
@@ -120,4 +130,24 @@ export class ListQuestionsQueryDto {
 export class ListJobsQueryDto {
   @IsUUID()
   readonly classId: string;
+}
+
+export class BankScopeQueryDto {
+  @IsOptional()
+  @IsUUID()
+  readonly classId?: string;
+}
+
+export class BankDocumentsQueryDto {
+  @IsUUID()
+  readonly classId: string;
+}
+
+/** Import/export câu hỏi Excel của một tài liệu trong một lớp. */
+export class QuestionExcelScopeDto {
+  @IsUUID()
+  readonly classId: string;
+
+  @IsUUID()
+  readonly documentId: string;
 }

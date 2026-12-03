@@ -66,6 +66,8 @@ export class QuestionDraftView {
     readonly sourceQuote: string | null,
     readonly isEdited: boolean,
     readonly createdAt: Date,
+    readonly documentId: string | null = null,
+    readonly kcName: string | null = null,
   ) {}
 
   static from(q: Question): QuestionDraftView {
@@ -90,6 +92,8 @@ export class QuestionDraftView {
       q.sourceQuote,
       q.isEdited,
       q.createdAt,
+      q.sourceSegment?.documentId ?? null,
+      q.knowledgeComponent?.name ?? null,
     );
   }
 }

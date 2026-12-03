@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { Check, FileText, Loader2, Sparkles, Upload } from 'lucide-react';
 import { AsyncView } from '@shared/components/AsyncView';
 import { EmptyState } from '@shared/components/EmptyState';
@@ -52,7 +53,13 @@ const AiGeneratorPage = () => {
   const { classes: classesQuery, classId, setClassId } = useClassSelection();
   const classes = toAsyncState(classesQuery);
   const [step, setStep] = useState(0);
-  const [documentId, setDocumentId] = useState('');
+  // Links from a document page arrive with ?classId=…&documentId=… so the class and PDF are already chosen.
+  const [searchParams] = useSearchParams();
+  const [documentId, setDocumentId] = useState(searchParams.get('documentId') ?? '');
+  const linkedClassId = searchParams.get('classId');
+  useEffect(() => {
+    if (linkedClassId) setClassId(linkedClassId);
+  }, [linkedClassId, setClassId]);
   const [uploaded, setUploaded] = useState<LmsDocumentSummary[]>([]);
   const [numQuestions, setNumQuestions] = useState(5);
   const [types, setTypes] = useState<QuestionType[]>(['multiple_choice']);
@@ -409,7 +416,7 @@ const AiGeneratorPage = () => {
           )}
         </div>
       )}
-      {step === 0 && <QuestionBankSection />}
+      {step === 0 && classId && <QuestionBankSection classId={classId} />}
     </div>
   );
 };

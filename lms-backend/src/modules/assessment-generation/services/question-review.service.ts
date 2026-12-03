@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Brackets, In, Repository, type SelectQueryBuilder } from 'typeorm';
 import { Role } from '../../../common/enums/role.enum.js';
 import type { AuthenticatedUser } from '../../../common/types/authenticated-user.type.js';
 import { bloomForDifficulty } from '../constants/difficulty-scale.constant.js';
@@ -10,6 +10,7 @@ import {
   type ReviewQuestionsDto,
   type UpdateQuestionDto,
 } from '../dto/question-review.dto.js';
+import { DocumentFacade } from '../../document/facades/document.facade.js';
 import { QuestionOption } from '../entities/question-option.entity.js';
 import { Question } from '../entities/question.entity.js';
 import { QuestionStatus } from '../enums/question-status.enum.js';
@@ -22,7 +23,10 @@ const DEFAULT_PAGE_SIZE = 50;
 /** Giảng viên xem, sửa và duyệt câu hỏi nháp; chỉ câu APPROVED mới thuộc ngân hàng câu hỏi (và vẫn sửa được). */
 @Injectable()
 export class QuestionReviewService {
-  constructor(@InjectRepository(Question) private readonly questions: Repository<Question>) {}
+  constructor(
+    @InjectRepository(Question) private readonly questions: Repository<Question>,
+    private readonly documents: DocumentFacade,
+  ) {}
 
   async list(
     query: ListQuestionsQueryDto,
@@ -34,26 +38,71 @@ export class QuestionReviewService {
     const direction = status === QuestionStatus.APPROVED ? 'DESC' : 'ASC';
     const qb = this.questions
       .createQueryBuilder('q')
-      .leftJoinAndSelect('q.options', 'option')
-      .leftJoinAndSelect('q.sourceSegment', 'segment')
+      .leftJoin('q.sourceSegment', 'segment')
       .where('q.status = :status', { status });
     if (query.kcId) qb.andWhere('q.kcId = :kcId', { kcId: query.kcId });
     if (query.jobId) qb.andWhere('q.generationJobId = :jobId', { jobId: query.jobId });
-    if (user.role !== Role.ADMIN) qb.andWhere('q.createdBy = :userId', { userId: user.id });
-    const [rows, total] = await qb
+    const scoped = await this.applyClassScope(qb, query, user);
+    if (!scoped) return { items: [], total: 0 };
+    // Lấy trang id trước (không join đáp án) rồi mới nạp quan hệ, để skip/take không cắt nhầm hàng.
+    const [page, total] = await qb
       .orderBy('q.createdAt', direction)
       .addOrderBy('q.id', direction)
-      .addOrderBy('option.orderIndex', 'ASC')
       .skip(((query.page ?? 1) - 1) * limit)
       .take(limit)
       .getManyAndCount();
-    return { items: rows.map((q) => QuestionDraftView.from(q)), total };
+    if (page.length === 0) return { items: [], total };
+    const ids = page.map((q) => q.id);
+    const full = await this.questions.find({
+      where: { id: In(ids) },
+      relations: { options: true, sourceSegment: true, knowledgeComponent: true },
+    });
+    const byId = new Map(full.map((q) => [q.id, q]));
+    return { items: ids.map((id) => QuestionDraftView.from(byId.get(id)!)), total };
+  }
+
+  /**
+   * Giới hạn truy vấn theo lớp/tài liệu. Giảng viên quản lý lớp thấy mọi câu của lớp (không chỉ câu mình tạo);
+   * không có classId thì giảng viên chỉ thấy câu mình tạo. Trả false khi chắc chắn không có câu nào.
+   */
+  private async applyClassScope(
+    qb: SelectQueryBuilder<Question>,
+    scope: { classId?: string; documentId?: string },
+    user: AuthenticatedUser,
+  ): Promise<boolean> {
+    if (!scope.classId) {
+      if (user.role !== Role.ADMIN) qb.andWhere('q.createdBy = :userId', { userId: user.id });
+      if (scope.documentId) qb.andWhere('segment.documentId = :documentId', { documentId: scope.documentId });
+      return true;
+    }
+    const docs = await this.documents.getClassDocuments(scope.classId, user);
+    if (scope.documentId) {
+      if (!docs.some((d) => d.id === scope.documentId)) return false;
+      qb.andWhere('segment.documentId = :documentId', { documentId: scope.documentId });
+      return true;
+    }
+    if (docs.length === 0) return false;
+    const kcIds = [...new Set(docs.map((d) => d.kcId).filter((id): id is string => !!id))];
+    // Câu có đoạn nguồn thuộc tài liệu của lớp; câu cũ không có đoạn nguồn thì theo topic của tài liệu.
+    qb.andWhere(
+      new Brackets((w) => {
+        w.where('segment.documentId IN (:...docIds)', { docIds: docs.map((d) => d.id) });
+        if (kcIds.length > 0) {
+          w.orWhere('(q.sourceSegmentId IS NULL AND q.kcId IN (:...kcIds))', { kcIds });
+        }
+      }),
+    );
+    return true;
   }
 
   /** Các chủ đề (KC) đang có câu đã duyệt trong ngân hàng, kèm số câu, để lọc ngân hàng theo chủ đề. */
-  async listBankTopics(user: AuthenticatedUser): Promise<{ kcId: string; name: string; count: number }[]> {
+  async listBankTopics(
+    user: AuthenticatedUser,
+    classId?: string,
+  ): Promise<{ kcId: string; name: string; count: number }[]> {
     const qb = this.questions
       .createQueryBuilder('q')
+      .leftJoin('q.sourceSegment', 'segment')
       .innerJoin('q.knowledgeComponent', 'kc')
       .select('kc.id', 'kcId')
       .addSelect('kc.name', 'name')
@@ -62,9 +111,31 @@ export class QuestionReviewService {
       .groupBy('kc.id')
       .addGroupBy('kc.name')
       .orderBy('kc.name', 'ASC');
-    if (user.role !== Role.ADMIN) qb.andWhere('q.createdBy = :userId', { userId: user.id });
+    if (!(await this.applyClassScope(qb, { classId }, user))) return [];
     const rows = await qb.getRawMany<{ kcId: string; name: string; count: string }>();
     return rows.map((r) => ({ kcId: r.kcId, name: r.name, count: Number(r.count) }));
+  }
+
+  /** Tài liệu của lớp kèm số câu đã duyệt (kể cả tài liệu chưa có câu nào, count = 0). */
+  async listBankDocuments(
+    classId: string,
+    user: AuthenticatedUser,
+  ): Promise<{ documentId: string; title: string; count: number }[]> {
+    const docs = await this.documents.getClassDocuments(classId, user);
+    if (docs.length === 0) return [];
+    const rows = await this.questions
+      .createQueryBuilder('q')
+      .innerJoin('q.sourceSegment', 'segment')
+      .select('segment.documentId', 'documentId')
+      .addSelect('COUNT(q.id)', 'count')
+      .where('q.status = :status', { status: QuestionStatus.APPROVED })
+      .andWhere('segment.documentId IN (:...ids)', { ids: docs.map((d) => d.id) })
+      .groupBy('segment.documentId')
+      .getRawMany<{ documentId: string; count: string }>();
+    const counts = new Map(rows.map((r) => [r.documentId, Number(r.count)]));
+    return docs
+      .map((d) => ({ documentId: d.id, title: d.title, count: counts.get(d.id) ?? 0 }))
+      .sort((a, b) => a.title.localeCompare(b.title));
   }
 
   async update(id: string, dto: UpdateQuestionDto, user: AuthenticatedUser): Promise<QuestionDraftView> {

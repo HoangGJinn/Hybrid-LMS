@@ -1,17 +1,24 @@
+import { apiClient } from '@core/api/client';
 import { get, patch, post } from '@core/api/http';
 import { USE_MOCK } from '@core/config/env';
 import { delay } from '@core/mocks';
 import type {
+  BankDocument,
+  BankFilter,
   BankTopic,
   DraftQuestion,
   DraftQuestionPage,
   GenerationJob,
+  ImportResult,
   ReviewDecision,
   StartGenerationRequest,
   UpdateQuestionRequest,
 } from '../types/ai-generate.types';
 
 const BASE = '/api/assessment-generation';
+const NO_MOCK = 'Excel import/export needs the real API (mock mode is on)';
+const fetchXlsx = async (url: string, params?: object): Promise<Blob> =>
+  (await apiClient.get<Blob>(url, { params, responseType: 'blob' })).data;
 
 /* ---------- mock mode: a tiny in-memory question store ---------- */
 let mockStore: DraftQuestion[] = [];
@@ -76,19 +83,37 @@ export const aiGenerateService = {
       ? delay({ items: mockStore.filter((q) => q.status === 'draft'), total: mockStore.length })
       : get(`${BASE}/questions`, { jobId, status: 'draft' }),
 
-  /** Approved questions, newest first, optionally of one topic (kcId). Only these are in the question bank. */
-  getBank: (page: number, limit: number, kcId: string): Promise<DraftQuestionPage> => {
-    if (!USE_MOCK) return get(`${BASE}/questions`, { status: 'approved', page, limit, ...(kcId && { kcId }) });
-    const approved = mockStore.filter((q) => q.status === 'approved' && (!kcId || q.kcId === kcId)).reverse();
+  /** Approved questions, newest first, optionally of one class, topic (kcId) or document. Only these are in the question bank. */
+  getBank: (page: number, limit: number, filter: BankFilter): Promise<DraftQuestionPage> => {
+    const { classId, kcId, documentId } = filter;
+    if (!USE_MOCK) {
+      return get(`${BASE}/questions`, {
+        status: 'approved',
+        page,
+        limit,
+        ...(classId && { classId }),
+        ...(kcId && { kcId }),
+        ...(documentId && { documentId }),
+      });
+    }
+    const approved = mockStore
+      .filter((q) => q.status === 'approved' && (!kcId || q.kcId === kcId) && (!documentId || q.documentId === documentId))
+      .reverse();
     return delay({ items: approved.slice((page - 1) * limit, page * limit), total: approved.length });
   },
 
-  /** Topics that currently have approved questions, for the bank filter. */
-  getBankTopics: (): Promise<BankTopic[]> => {
-    if (!USE_MOCK) return get(`${BASE}/questions/topics`);
+  /** Topics that currently have approved questions (of one class when classId is given), for the bank filter. */
+  getBankTopics: (classId: string): Promise<BankTopic[]> => {
+    if (!USE_MOCK) return get(`${BASE}/questions/topics`, classId ? { classId } : undefined);
     const counts = new Map<string, number>();
     mockStore.filter((q) => q.status === 'approved').forEach((q) => counts.set(q.kcId, (counts.get(q.kcId) ?? 0) + 1));
     return delay([...counts].map(([kcId, count]) => ({ kcId, name: `Topic ${kcId}`, count })));
+  },
+
+  /** Documents of a class with their approved-question counts. */
+  getBankDocuments: (classId: string): Promise<BankDocument[]> => {
+    if (!USE_MOCK) return get(`${BASE}/questions/documents`, { classId });
+    return delay([]);
   },
 
   updateQuestion: (id: string, changes: UpdateQuestionRequest): Promise<DraftQuestion> => {
@@ -109,5 +134,30 @@ export const aiGenerateService = {
     if (!USE_MOCK) return post(`${BASE}/questions/review`, { ids, decision });
     mockStore = mockStore.map((q) => (ids.includes(q.id) ? { ...q, status: decision === 'approve' ? 'approved' : 'rejected' } : q));
     return delay({ updated: ids.length });
+  },
+
+  /** The Excel template for importing questions. */
+  downloadTemplate: (): Promise<Blob> => {
+    if (USE_MOCK) throw new Error(NO_MOCK);
+    return fetchXlsx(`${BASE}/questions/template`);
+  },
+
+  /** Approved questions of one document as an Excel file (same columns as the import template). */
+  exportQuestions: (classId: string, documentId: string): Promise<Blob> => {
+    if (USE_MOCK) throw new Error(NO_MOCK);
+    return fetchXlsx(`${BASE}/questions/export`, { classId, documentId });
+  },
+
+  /** Imports an .xlsx file into a document; valid rows go straight into the bank, bad rows come back in `errors`. */
+  importQuestions: async (classId: string, documentId: string, file: File): Promise<ImportResult> => {
+    if (USE_MOCK) throw new Error(NO_MOCK);
+    const form = new FormData();
+    form.append('classId', classId);
+    form.append('documentId', documentId);
+    form.append('file', file);
+    const response = await apiClient.post(`${BASE}/questions/import`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data.data;
   },
 };
