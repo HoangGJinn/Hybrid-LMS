@@ -1,0 +1,484 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - master
+      - develop
+  pull_request:
+    branches:
+      - master
+      - develop
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  lint:
+    name: 1. Lint & Static Analysis
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: |
+            lms-frontend/pnpm-lock.yaml
+            lms-backend/pnpm-lock.yaml
+            lms-admin/pnpm-lock.yaml
+
+      - name: Install Frontend dependencies
+        working-directory: lms-frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Frontend TypeScript Typecheck
+        working-directory: lms-frontend
+        run: pnpm typecheck
+
+      - name: Frontend ESLint
+        working-directory: lms-frontend
+        run: pnpm lint
+
+      - name: Frontend Architecture & Boundary Check
+        working-directory: lms-frontend
+        run: pnpm check:arch
+
+      - name: Install Backend dependencies
+        working-directory: lms-backend
+        run: pnpm install --frozen-lockfile
+
+      - name: Backend Lint (oxlint)
+        working-directory: lms-backend
+        run: pnpm lint
+
+      - name: Install Admin dependencies
+        working-directory: lms-admin
+        run: pnpm install --frozen-lockfile
+
+      - name: Admin TypeScript Typecheck
+        working-directory: lms-admin
+        run: pnpm typecheck
+
+      - name: Admin Lint (oxlint)
+        working-directory: lms-admin
+        run: pnpm lint
+
+  build:
+    name: 2. Build
+    needs: lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: |
+            lms-frontend/pnpm-lock.yaml
+            lms-backend/pnpm-lock.yaml
+            lms-admin/pnpm-lock.yaml
+
+      - name: Install & Build Frontend
+        working-directory: lms-frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Install & Build Backend
+        working-directory: lms-backend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Install & Build Admin
+        working-directory: lms-admin
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+  test:
+    name: 3. Test
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: |
+            lms-frontend/pnpm-lock.yaml
+            lms-backend/pnpm-lock.yaml
+            lms-admin/pnpm-lock.yaml
+
+      - name: Install & Test Frontend
+        working-directory: lms-frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+
+      - name: Install & Test Backend
+        working-directory: lms-backend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+
+      - name: Install & Test Admin
+        working-directory: lms-admin
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test
+
+  security:
+    name: 4. Security & Dependency Scan
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Prepare security reports directory
+        run: mkdir -p security-reports
+
+      - name: Secret Scan (Gitleaks)
+        id: gitleaks
+        continue-on-error: true
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_SUMMARY: true
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+
+      - name: Record Gitleaks result
+        if: always()
+        env:
+          GITLEAKS_OUTCOME: ${{ steps.gitleaks.outcome }}
+        run: |
+          if [ -f results.sarif ]; then
+            cp results.sarif security-reports/gitleaks-results.sarif
+          fi
+          if [ "$GITLEAKS_OUTCOME" = "success" ]; then
+            echo "Gitleaks Secret Scan: PASS (0 secrets detected)" > security-reports/gitleaks-summary.txt
+          else
+            echo "Gitleaks Secret Scan: FINDINGS DETECTED (soft detect — check gitleaks-results.sarif and job log)" > security-reports/gitleaks-summary.txt
+          fi
+
+      - name: Dependency, Secret & Misconfig Scan (Trivy FS)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,secret,misconfig'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '0'
+          format: 'table'
+          output: 'security-reports/trivy-fs-report.txt'
+
+      - name: Publish Security Report to Log & Job Summary
+        if: always()
+        run: |
+          echo "=== Gitleaks Summary ==="
+          cat security-reports/gitleaks-summary.txt
+          echo ""
+          echo "=== Trivy FS Report ==="
+          if [ -f security-reports/trivy-fs-report.txt ]; then
+            cat security-reports/trivy-fs-report.txt
+          else
+            echo "Trivy FS report was not generated."
+          fi
+
+          {
+            echo "## Security & Dependency Scan (Soft Detect)"
+            echo ""
+            echo "### Gitleaks"
+            cat security-reports/gitleaks-summary.txt
+            echo ""
+            echo "### Trivy FS (CRITICAL, HIGH)"
+            echo '```text'
+            if [ -f security-reports/trivy-fs-report.txt ]; then
+              head -n 200 security-reports/trivy-fs-report.txt
+            else
+              echo "No Trivy FS report generated."
+            fi
+            echo '```'
+            if [ -f security-reports/trivy-fs-report.txt ] && [ "$(wc -l < security-reports/trivy-fs-report.txt)" -gt 200 ]; then
+              echo "_Output truncated to 200 lines. Download full report from the \`ci-security-reports\` artifact._"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Security Reports Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-security-reports
+          path: security-reports/
+          retention-days: 30
+
+  package:
+    name: 5. Package (Docker & Image Scan)
+    needs: security
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set lowercase image name
+        run: echo "IMAGE_NAME=${GITHUB_REPOSITORY,,}-backend" >> $GITHUB_ENV
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+
+      - name: Prepare security reports directory
+        run: mkdir -p security-reports
+
+      - name: Build Docker image (local)
+        uses: docker/build-push-action@v5
+        with:
+          context: ./lms-backend
+          load: true
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Scan Docker image (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: 'image'
+          image-ref: '${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest'
+          scanners: 'vuln,secret'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '0'
+          format: 'table'
+          output: 'security-reports/trivy-image-report.txt'
+
+      - name: Publish Trivy Image Report to Log & Job Summary
+        if: always()
+        run: |
+          echo "=== Trivy Image Report ==="
+          if [ -f security-reports/trivy-image-report.txt ]; then
+            cat security-reports/trivy-image-report.txt
+          else
+            echo "Trivy image report was not generated."
+          fi
+
+          {
+            echo "## Docker Image Security Scan (Trivy — Soft Detect)"
+            echo ""
+            echo '```text'
+            if [ -f security-reports/trivy-image-report.txt ]; then
+              head -n 200 security-reports/trivy-image-report.txt
+            else
+              echo "No Trivy image report generated."
+            fi
+            echo '```'
+            if [ -f security-reports/trivy-image-report.txt ] && [ "$(wc -l < security-reports/trivy-image-report.txt)" -gt 200 ]; then
+              echo "_Output truncated to 200 lines. Download full report from the \`cd-backend-trivy-image-report\` artifact._"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Trivy Image Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cd-backend-trivy-image-report
+          path: security-reports/trivy-image-report.txt
+          retention-days: 30
+
+      - name: Push Docker image to GHCR
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            [ -n "$tag" ] && docker push "$tag"
+          done <<< "$IMAGE_TAGS"
+
+  deploy-backend:
+    name: 6a. Deploy Backend (EC2)
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Execute deployment commands via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ vars.EC2_HOST }}
+          username: ${{ vars.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd ~/hybrid-lms
+
+            # Cập nhật image mới nhất từ GHCR
+            docker compose pull backend
+
+            # Khởi động lại container (chỉ tạo lại khi image thay đổi)
+            docker compose up -d backend
+
+            # Dọn dẹp các image cũ không còn sử dụng để tránh đầy ổ 30GB
+            docker image prune -f
+
+  deploy-frontend:
+    name: 6b. Deploy Frontend (S3 & CloudFront)
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: lms-frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: lms-frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Production Build
+        run: pnpm build
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_ZALO_BOT_NAME: ${{ vars.VITE_ZALO_BOT_NAME }}
+          VITE_ZALO_BOT_LINK: ${{ vars.VITE_ZALO_BOT_LINK }}
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-southeast-1
+
+      - name: Sync files to S3
+        run: aws s3 sync dist/ s3://${{ vars.S3_BUCKET_FRONTEND }} --delete
+
+      - name: Invalidate CloudFront Cache
+        run: aws cloudfront create-invalidation --distribution-id ${{ vars.CLOUDFRONT_ID_FRONTEND }} --paths "/*"
+
+  deploy-admin:
+    name: 6c. Deploy Admin (S3 & CloudFront)
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: lms-admin
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: lms-admin/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Production Build
+        run: pnpm build
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-southeast-1
+
+      - name: Sync files to S3
+        run: aws s3 sync dist/ s3://${{ vars.S3_BUCKET_ADMIN }} --delete
+
+      - name: Invalidate CloudFront Cache
+        run: aws cloudfront create-invalidation --distribution-id ${{ vars.CLOUDFRONT_ID_ADMIN }} --paths "/*"

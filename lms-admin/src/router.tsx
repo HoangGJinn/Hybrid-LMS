@@ -10,6 +10,7 @@ import {
   legacyImportRoute,
 } from '@/features/courses/routes';
 import { dashboardRoute } from '@/features/dashboard/routes';
+import { geminiRoute } from '@/features/gemini/routes';
 import { monitoringRoute } from '@/features/monitoring/routes';
 import { lecturersRoute, studentsRoute } from '@/features/users/routes';
 import FullPageLoader from '@/shared/components/FullPageLoader';
@@ -41,6 +42,7 @@ export const router = createBrowserRouter([
               studentsRoute,
               auditLogsRoute,
               monitoringRoute,
+              geminiRoute,
               {
                 path: '*',
                 ...lazyPage(() => import('@/core/views/NotFoundPage')),

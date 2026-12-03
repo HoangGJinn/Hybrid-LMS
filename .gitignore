@@ -20,3 +20,6 @@ node_modules/
 # nestJS-modular-monolith-architecture-template/
 
 *.tsbuildinfo
+
+# Security scan reports
+security-reports/
