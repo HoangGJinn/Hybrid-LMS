@@ -1,9 +1,10 @@
 import type { z } from 'zod';
 import { GeneratedFeedbackSchema } from './schemas/feedback.schema.js';
+import { GeneratedPdfQuestionsSchema } from './schemas/pdf-question.schema.js';
 import { GeneratedQuestionsSchema } from './schemas/question.schema.js';
 import { GeneratedRoadmapSchema } from './schemas/roadmap.schema.js';
 
-export const GEMINI_KINDS = ['question', 'roadmap', 'feedback'] as const;
+export const GEMINI_KINDS = ['question', 'pdf_question', 'roadmap', 'feedback'] as const;
 export type GeminiKind = (typeof GEMINI_KINDS)[number];
 
 export interface GeminiTaskDef {
@@ -17,6 +18,11 @@ export const GEMINI_TASKS: Record<GeminiKind, GeminiTaskDef> = {
     schema: GeneratedQuestionsSchema,
     systemInstruction:
       'Bạn là giảng viên soạn câu hỏi trắc nghiệm. Chỉ trả về JSON đúng schema, ngôn ngữ theo yêu cầu, mỗi câu đúng 1 đáp án đúng.',
+  },
+  pdf_question: {
+    schema: GeneratedPdfQuestionsSchema,
+    systemInstruction:
+      'Bạn là giảng viên đại học soạn câu hỏi từ đúng tài liệu PDF đính kèm. Chỉ dùng nội dung có trong tài liệu, không bịa. Chỉ trả về JSON đúng schema.',
   },
   roadmap: {
     schema: GeneratedRoadmapSchema,

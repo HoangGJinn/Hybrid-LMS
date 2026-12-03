@@ -8,12 +8,14 @@ import type { AcademicFacade } from '../../academic/facades/academic.facade.js';
 import type { ContentFacade } from '../../content/facades/content.facade.js';
 import type { Document } from '../entities/document.entity.js';
 import type { DocumentRepository } from '../repositories/document.repository.js';
+import type { KnowledgeComponentRepository } from '../repositories/knowledge-component.repository.js';
 import { DocumentService } from './document.service.js';
 
 type Mock = ReturnType<typeof vi.fn>;
 
 const CLASS_ID = 'class-1';
 const DOCUMENT_ID = 'doc-1';
+const SUBJECT_ID = 'subject-1';
 const student = {
   id: 'stu-1',
   role: Role.STUDENT,
@@ -36,10 +38,14 @@ describe('DocumentService', () => {
   let mockRepository: {
     findByIds: Mock;
     findById: Mock;
-    create: Mock;
     deleteById: Mock;
   };
-  let mockAcademic: { assertCanViewClass: Mock; assertCanManageClass: Mock };
+  let mockKc: { createTopicWithDocument: Mock };
+  let mockAcademic: {
+    assertCanViewClass: Mock;
+    assertCanManageClass: Mock;
+    getSubjectIdOfManagedClass: Mock;
+  };
   let mockContent: {
     getDocumentIdsInClass: Mock;
     isDocumentInClass: Mock;
@@ -59,12 +65,13 @@ describe('DocumentService', () => {
     mockRepository = {
       findByIds: vi.fn(),
       findById: vi.fn(),
-      create: vi.fn(),
       deleteById: vi.fn().mockResolvedValue(undefined),
     };
+    mockKc = { createTopicWithDocument: vi.fn() };
     mockAcademic = {
       assertCanViewClass: vi.fn().mockResolvedValue(undefined),
       assertCanManageClass: vi.fn().mockResolvedValue(undefined),
+      getSubjectIdOfManagedClass: vi.fn().mockResolvedValue(SUBJECT_ID),
     };
     mockContent = {
       getDocumentIdsInClass: vi.fn(),
@@ -81,6 +88,7 @@ describe('DocumentService', () => {
     };
     service = new DocumentService(
       mockRepository as unknown as DocumentRepository,
+      mockKc as unknown as KnowledgeComponentRepository,
       mockAcademic as unknown as AcademicFacade,
       mockContent as unknown as ContentFacade,
       mockFile as unknown as FileFacade,
@@ -91,7 +99,7 @@ describe('DocumentService', () => {
     const inputDto = { title: 'Chuong 1', fileId: 'file-doc-new' };
 
     it('should create the document for a READY file owned by the lecturer', async () => {
-      mockRepository.create.mockResolvedValue(buildDocument('doc-new'));
+      mockKc.createTopicWithDocument.mockResolvedValue(buildDocument('doc-new'));
 
       const actualView = await service.create(CLASS_ID, inputDto, lecturer);
 
@@ -99,7 +107,13 @@ describe('DocumentService', () => {
         'file-doc-new',
         'lec-1',
       );
-      expect(mockRepository.create).toHaveBeenCalledWith({
+      expect(mockAcademic.getSubjectIdOfManagedClass).toHaveBeenCalledWith(
+        CLASS_ID,
+        lecturer,
+      );
+      expect(mockKc.createTopicWithDocument).toHaveBeenCalledWith({
+        subjectId: SUBJECT_ID,
+        baseName: 'Chuong 1',
         uploadedBy: 'lec-1',
         title: 'Chuong 1',
         fileId: 'file-doc-new',
@@ -108,7 +122,7 @@ describe('DocumentService', () => {
     });
 
     it('should reject lecturers who do not manage the class before touching the file', async () => {
-      mockAcademic.assertCanManageClass.mockRejectedValue(
+      mockAcademic.getSubjectIdOfManagedClass.mockRejectedValue(
         new ForbiddenException(),
       );
 
@@ -116,7 +130,7 @@ describe('DocumentService', () => {
         service.create(CLASS_ID, inputDto, lecturer),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(mockFile.assertOwnedReadyFile).not.toHaveBeenCalled();
-      expect(mockRepository.create).not.toHaveBeenCalled();
+      expect(mockKc.createTopicWithDocument).not.toHaveBeenCalled();
     });
 
     it('should not create a document when the file is not owned or not READY', async () => {
@@ -125,7 +139,7 @@ describe('DocumentService', () => {
       await expect(
         service.create(CLASS_ID, inputDto, lecturer),
       ).rejects.toBeInstanceOf(NotFoundException);
-      expect(mockRepository.create).not.toHaveBeenCalled();
+      expect(mockKc.createTopicWithDocument).not.toHaveBeenCalled();
     });
   });
 

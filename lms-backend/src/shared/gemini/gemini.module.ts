@@ -18,6 +18,8 @@ export class GeminiModule {
     }
     return {
       module: GeminiModule,
+      // Global để các module nghiệp vụ inject GeminiService/GeminiQueueService mà không import lại.
+      global: true,
       imports: [TypeOrmModule.forFeature([GeminiCallLog])],
       controllers: [GeminiAdminController],
       providers: [GeminiConfig, GeminiMetricsStore, GeminiService, GeminiQueueService, GeminiWorker],

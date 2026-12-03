@@ -1,0 +1,49 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { AuthenticatedUser } from '../../../common/types/authenticated-user.type.js';
+import { AcademicFacade } from '../../academic/facades/academic.facade.js';
+import { ContentFacade } from '../../content/facades/content.facade.js';
+import { DocumentRepository } from '../repositories/document.repository.js';
+import type { GenerationSource } from '../types/generation-source.type.js';
+
+const PDF_CONTENT_TYPE = 'application/pdf';
+
+/** Cổng duy nhất để module khác đọc tài liệu (Facade pattern của dự án). */
+@Injectable()
+export class DocumentFacade {
+  constructor(
+    private readonly documentRepository: DocumentRepository,
+    private readonly academicFacade: AcademicFacade,
+    private readonly contentFacade: ContentFacade,
+  ) {}
+
+  /**
+   * Kiểm tra giảng viên được sinh câu hỏi từ tài liệu này: quản lý lớp, tài liệu thuộc lớp (hoặc do chính họ upload), là file PDF
+   * và đã gắn với một topic (KC). Chỉ PDF được gửi thẳng lên Gemini.
+   */
+  async getGenerationSource(
+    classId: string,
+    documentId: string,
+    user: AuthenticatedUser,
+  ): Promise<GenerationSource> {
+    await this.academicFacade.assertCanManageClass(classId, user);
+    const [document] = await this.documentRepository.findByIds([documentId]);
+    if (!document) throw new NotFoundException('Document not found');
+    // Một PDF vừa upload chưa nằm trong section nào của lớp; chủ tài liệu vẫn được dùng nó.
+    const isInClass = await this.contentFacade.isDocumentInClass(classId, documentId);
+    if (!isInClass && document.uploadedBy !== user.id) {
+      throw new NotFoundException('Document not found in this class');
+    }
+    if (document.file.fileType !== PDF_CONTENT_TYPE) {
+      throw new BadRequestException('Chỉ tài liệu PDF mới dùng được để sinh câu hỏi');
+    }
+    if (!document.kcId) {
+      throw new BadRequestException('Tài liệu chưa gắn với topic nào');
+    }
+    return {
+      documentId: document.id,
+      kcId: document.kcId,
+      title: document.title,
+      fileId: document.fileId,
+    };
+  }
+}
