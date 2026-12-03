@@ -13,8 +13,7 @@ import { DocumentView } from '../types/document-view.type.js';
 import { deriveTopicName } from '../utils/topic-name.util.js';
 
 const FOREIGN_KEY_VIOLATION = '23503';
-const DOCX_CONTENT_TYPE =
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
 
 const isForeignKeyViolation = (error: unknown): boolean =>
   error instanceof QueryFailedError &&
