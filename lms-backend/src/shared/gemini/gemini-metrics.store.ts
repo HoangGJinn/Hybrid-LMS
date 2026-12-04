@@ -52,13 +52,32 @@ export class GeminiMetricsStore {
     }
   }
 
-  async getSnapshot(days = 7): Promise<Omit<GeminiStatsResponse, 'enabled' | 'queue'>> {
+  /**
+   * Số request tính vào hạn mức ngày (RPD) của một model: chỉ call Google đã xử lý (2xx/4xx, trừ 429).
+   * 5xx (503 quá tải) và timeout/lỗi mạng KHÔNG tính. sinceMs > 0 = chỉ đếm từ lúc đổi API key.
+   */
+  async countQuotaUsed(model: string, sinceMs = 0): Promise<number> {
+    try {
+      const qb = this.repo
+        .createQueryBuilder('l')
+        .where('l.quotaDate = :d', { d: ptDate(Date.now()) })
+        .andWhere("l.eventType = 'call'")
+        .andWhere('l.model = :m', { m: model })
+        .andWhere('l.status >= 200 AND l.status < 500 AND l.status <> 429');
+      if (sinceMs > 0) qb.andWhere('l.occurredAt >= :s', { s: new Date(sinceMs) });
+      return await qb.getCount();
+    } catch {
+      return 0;
+    }
+  }
+
+  async getSnapshot(days = 7, quotaSinceMs = 0): Promise<Omit<GeminiStatsResponse, 'enabled' | 'queue'>> {
     const now = Date.now();
     const dates = [...new Set(Array.from({ length: days }, (_, i) => ptDate(now - i * 86_400_000)))];
     const oldest = dates[dates.length - 1];
     const today = dates[0];
 
-    const [dayRows, kindRows, win, recentRows] = await Promise.all([
+    const [dayRows, kindRows, win, recentRows, quotaUsed] = await Promise.all([
       this.repo.query(
         `SELECT quota_date::text AS date,
            COUNT(*) FILTER (WHERE event_type='call') AS requests,
@@ -82,6 +101,7 @@ export class GeminiMetricsStore {
          WHERE event_type='call' AND occurred_at > now() - interval '60 seconds'`,
       ),
       this.repo.find({ where: { eventType: 'call' }, order: { occurredAt: 'DESC' }, take: 200 }),
+      this.countQuotaUsed(this.cfg.model, quotaSinceMs),
     ]);
 
     const byDate = new Map<string, Record<string, unknown>>(dayRows.map((r: Record<string, unknown>) => [r.date as string, r]));
@@ -108,7 +128,7 @@ export class GeminiMetricsStore {
       tier: this.cfg.tier,
       limits: { rpm: this.cfg.rpm, effectiveRpm: this.cfg.effectiveRpm, tpm: this.cfg.tpm, rpd: this.cfg.rpd },
       realtime: { rpmLast60s: n(win[0]?.c), tpmLast60s: n(win[0]?.t) },
-      today: { ...t, rpdUsedPct: this.cfg.rpd ? Math.round((t.requests / this.cfg.rpd) * 1000) / 10 : null },
+      today: { ...t, rpdUsedPct: this.cfg.rpd ? Math.round((quotaUsed / this.cfg.rpd) * 1000) / 10 : null },
       daily,
       byKind: kindRows.map((k: Record<string, unknown>) => ({ kind: k.kind as string, requests: n(k.requests), tokens: n(k.tokens) })),
       latency: {

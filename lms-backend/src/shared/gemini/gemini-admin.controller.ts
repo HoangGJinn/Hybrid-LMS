@@ -5,6 +5,7 @@ import { Auth } from '../../common/decorators/auth.decorator.js';
 import { Role } from '../../common/enums/role.enum.js';
 import { GeminiMetricsStore } from './gemini-metrics.store.js';
 import { GeminiQueueService } from './gemini-queue.service.js';
+import { GeminiQuotaService } from './gemini-quota.service.js';
 import { SAMPLE_PROMPTS } from './gemini-samples.js';
 import { GEMINI_KINDS, type GeminiKind } from './gemini.tasks.js';
 import type { GeminiStatsResponse } from './gemini.types.js';
@@ -21,13 +22,14 @@ export class GeminiAdminController {
   constructor(
     private readonly metrics: GeminiMetricsStore,
     private readonly queue: GeminiQueueService,
+    private readonly quota: GeminiQuotaService,
   ) {}
 
   @Get('stats')
   @ApiOperation({ summary: 'Token, lưu lượng, độ trễ, hàng đợi và hạn mức Gemini' })
   async stats(@Query('days') days?: string): Promise<GeminiStatsResponse> {
     const n = Math.min(30, Math.max(1, Number(days) || 7));
-    const [snapshot, queue] = await Promise.all([this.metrics.getSnapshot(n), this.queue.counts()]);
+    const [snapshot, queue] = await Promise.all([this.metrics.getSnapshot(n, this.quota.sinceMs), this.queue.counts()]);
     return { enabled: true, ...snapshot, queue };
   }
 
