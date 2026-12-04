@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, QueryFailedError, Repository, type EntityManager } from 'typeorm';
 import type { AuthenticatedUser } from '../../../common/types/authenticated-user.type.js';
 import { DocumentFacade } from '../../document/facades/document.facade.js';
+import { MasteryFacade } from '../../mastery/facades/mastery.facade.js';
 import {
   DEFAULT_PRACTICE_QUESTIONS,
   MAX_PRACTICE_QUESTIONS,
@@ -34,6 +35,7 @@ export class QuizSessionService {
     @InjectRepository(Question) private readonly questions: Repository<Question>,
     @InjectRepository(QuizInstance) private readonly quizzes: Repository<QuizInstance>,
     private readonly documents: DocumentFacade,
+    private readonly mastery: MasteryFacade,
   ) {}
 
   /** Số câu có thể làm của tài liệu và các lần làm gần đây, để trang tài liệu quyết định hiện nút thế nào. */
@@ -110,8 +112,9 @@ export class QuizSessionService {
   }
 
   /**
-   * Chế độ ôn tập: chấm ngay từng câu và trả đáp án đúng cùng giải thích. Mỗi câu chỉ trả lời một lần
-   * nên không thể thử lần lượt từng đáp án để dò ra đáp án đúng.
+   * Chế độ ôn tập: chấm ngay từng câu, trả đáp án đúng cùng giải thích và cập nhật mastery của KC (BKT). Mỗi câu
+   * chỉ trả lời một lần nên không thể thử lần lượt từng đáp án để dò ra đáp án đúng. Câu bỏ trống khi kết thúc bài
+   * không cập nhật mastery vì không cho biết sinh viên có nắm kiến thức hay không.
    */
   async answer(quizId: string, dto: AnswerQuestionDto, user: AuthenticatedUser): Promise<QuizSessionQuestionView> {
     const { quiz, items } = await this.load(this.quizzes.manager, quizId, user);
@@ -121,14 +124,24 @@ export class QuizSessionService {
     const chosen = item.question.options.find((o) => o.id === dto.optionId);
     if (!chosen) throw new BadRequestException('Đáp án không thuộc câu hỏi');
     try {
-      const saved = await this.quizzes.manager.save(
-        this.quizzes.manager.create(QuizInstanceAnswer, {
-          questionId: item.id,
+      // Câu trả lời và mastery cùng một transaction: không để mastery lệch so với các câu đã ghi.
+      const saved = await this.quizzes.manager.transaction(async (manager) => {
+        const answer = await manager.save(
+          manager.create(QuizInstanceAnswer, {
+            questionId: item.id,
+            studentId: user.id,
+            selectedOptionId: chosen.id,
+            isCorrect: chosen.isCorrect,
+          }),
+        );
+        await this.mastery.recordAnswer(manager, {
           studentId: user.id,
-          selectedOptionId: chosen.id,
+          kcId: item.question!.kcId,
+          answerId: answer.id,
           isCorrect: chosen.isCorrect,
-        }),
-      );
+        });
+        return answer;
+      });
       return QuizSessionView.questionFrom(item, saved, false);
     } catch (error) {
       if (error instanceof QueryFailedError && (error.driverError as { code?: string }).code === UNIQUE_VIOLATION) {

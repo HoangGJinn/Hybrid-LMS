@@ -37,7 +37,7 @@ import {
   studentExamsRoute,
 } from '@features/exams/routes';
 import { calendarRoute } from '@features/calendar/routes';
-import { masteryRoute } from '@features/mastery/routes';
+import { lecturerCompetenciesTabRoute, masteryRoute } from '@features/mastery/routes';
 import { roadmapRoute } from '@features/roadmap/routes';
 import { analyticsRoute } from '@features/analytics/routes';
 import {
@@ -97,7 +97,7 @@ export const router = createBrowserRouter([
                 children: [
                   lecturerDashboardRoute,
                   createLecturerClassRoutes({
-                    tabs: [lecturerMembersTabRoute, lecturerQuestionBankTabRoute],
+                    tabs: [lecturerMembersTabRoute, lecturerQuestionBankTabRoute, lecturerCompetenciesTabRoute],
                     detailPages: [
                       lecturerDocumentRoute,
                       assignmentDetailRoute,

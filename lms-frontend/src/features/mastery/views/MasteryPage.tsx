@@ -1,156 +1,145 @@
-import { CalendarClock } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { AsyncView } from '@shared/components/AsyncView';
 import { EmptyState } from '@shared/components/EmptyState';
 import { PageHeader } from '@shared/components/PageHeader';
+import { StatCard } from '@shared/components/StatCard';
 import { toAsyncState } from '@shared/utils/async-state';
 import { cn } from '@shared/utils/cn';
-import { useMasteryOverview } from '../hooks/useMastery';
-import RadarChart from '../components/RadarChart';
+import { Legend } from '../components/ClassHeatmap';
+import { TopicCard } from '../components/TopicCard';
+import { useKcMastery } from '../hooks/useMastery';
+import type { KcMastery } from '../types/mastery.types';
+import {
+  LEVEL_LIST,
+  levelOf,
+  masteryLevel,
+  summarizeStudent,
+  toPercent,
+  type LevelKey,
+} from '../utils/mastery-level';
 
-const level = (p: number) =>
-  p >= 0.7
-    ? { label: 'Mastered', cls: 'bg-emerald-500' }
-    : p >= 0.4
-      ? { label: 'Developing', cls: 'bg-amber-500' }
-      : { label: 'Needs review', cls: 'bg-destructive' };
+type Filter = 'all' | LevelKey;
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'all', label: 'All topics' },
+  { key: 'weak', label: 'Needs review' },
+  { key: 'developing', label: 'Developing' },
+  { key: 'strong', label: 'Mastered' },
+];
+
+const MasteryContent = ({ kcs }: { kcs: KcMastery[] }) => {
+  const summary = useMemo(() => summarizeStudent(kcs), [kcs]);
+  const [filter, setFilter] = useState<Filter>('all');
+  const visible = useMemo(
+    () =>
+      kcs
+        .filter((k) => filter === 'all' || levelOf(k.pMastery) === filter)
+        // Weakest first: that is where the student should look.
+        .sort((a, b) => a.pMastery - b.pMastery),
+    [kcs, filter],
+  );
+  const average = masteryLevel(summary.average);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Average mastery"
+          value={<span style={{ color: average.color }}>{toPercent(summary.average)}%</span>}
+          hint={`${average.label} · across ${summary.topicCount} topics`}
+        />
+        <StatCard
+          label="Topics by level"
+          value={
+            <span className="flex items-baseline gap-3 text-xl">
+              {[...LEVEL_LIST].map((l) => (
+                <span key={l.key} style={{ color: l.color }}>
+                  {summary[l.key]}
+                  <span className="ml-1 text-xs font-medium text-muted-foreground">
+                    {l.key === 'strong' ? 'mastered' : l.key === 'developing' ? 'developing' : 'weak'}
+                  </span>
+                </span>
+              ))}
+            </span>
+          }
+          hint="Mastered 70%+ · weak below 40%"
+        />
+        <StatCard
+          label="Questions answered"
+          value={summary.totalAttempts}
+          hint={summary.accuracy === null ? undefined : `${toPercent(summary.accuracy)}% answered correctly`}
+        />
+        <StatCard
+          label="Focus next on"
+          value={<span className="line-clamp-1 text-lg">{summary.weakest?.kcName ?? '—'}</span>}
+          hint={summary.weakest ? `${toPercent(summary.weakest.pMastery)}% mastery, your lowest topic` : undefined}
+        />
+      </div>
+
+      <section className="rounded-xl border bg-card p-5 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="m-0 text-base font-semibold">Your topics</h2>
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter topics by level">
+            {FILTERS.map((f) => {
+              const count = f.key === 'all' ? kcs.length : summary[f.key];
+              const active = filter === f.key;
+              return (
+                <button
+                  key={f.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(f.key)}
+                  className={cn(
+                    'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                    active ? 'border-primary bg-primary/15 text-brand' : 'text-muted-foreground hover:bg-muted',
+                  )}
+                >
+                  {f.label} · {count}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <p className="m-0 mb-3 text-xs text-muted-foreground">
+          Select a topic to see how your mastery moved and every question you answered.
+        </p>
+        <div className="mb-4">
+          <Legend />
+        </div>
+        {visible.length === 0 ? (
+          <p className="m-0 py-6 text-center text-sm text-muted-foreground">No topics at this level.</p>
+        ) : (
+          <div className="space-y-3">
+            {visible.map((kc) => (
+              <TopicCard key={kc.id} kc={kc} />
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};
 
 const MasteryPage = () => {
-  const state = toAsyncState(useMasteryOverview());
+  const state = toAsyncState(useKcMastery());
   return (
     <div>
-      <PageHeader title="Knowledge Mastery" />
+      <PageHeader
+        title="Knowledge Mastery"
+        subtitle="How well you know each topic, based on the practice questions you answered."
+      />
       <AsyncView
         state={state}
-        isEmpty={(d) => d.kcs.length === 0}
+        isEmpty={(kcs) => kcs.length === 0}
         empty={
           <EmptyState
             title="No mastery data yet"
-            description="Complete a quiz to start tracking your mastery."
+            description="Practise a document's questions to start tracking your mastery."
           />
         }
       >
-        {({ kcs, competencies }) => {
-          const reviews = kcs
-            .filter((k) => k.nextReviewAt)
-            .sort(
-              (a, b) => +new Date(a.nextReviewAt!) - +new Date(b.nextReviewAt!),
-            );
-          return (
-            <div className="grid gap-6 lg:grid-cols-2">
-              <section className="flex flex-col items-center rounded-lg border bg-card p-4">
-                <h2 className="mt-0 self-start text-lg font-semibold">
-                  Mastery overview
-                </h2>
-                {kcs.length >= 3 ? (
-                  <RadarChart
-                    data={kcs.map((k) => ({
-                      label: k.kcName,
-                      value: k.pMastery,
-                    }))}
-                  />
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    At least 3 KCs are needed for the radar view.
-                  </p>
-                )}
-              </section>
-              <section className="rounded-lg border bg-card p-4">
-                <h2 className="mt-0 text-lg font-semibold">
-                  Knowledge components
-                </h2>
-                <ul className="m-0 list-none space-y-3 p-0">
-                  {[...kcs]
-                    .sort((a, b) => a.pMastery - b.pMastery)
-                    .map((k) => {
-                      const l = level(k.pMastery);
-                      return (
-                        <li key={k.id}>
-                          <div className="flex justify-between text-sm">
-                            <span className="font-medium">{k.kcName}</span>
-                            <span className="text-muted-foreground">
-                              {Math.round(k.pMastery * 100)}% · {l.label}
-                            </span>
-                          </div>
-                          <div className="mt-1 h-2 rounded bg-muted">
-                            <div
-                              className={cn('h-2 rounded', l.cls)}
-                              style={{ width: `${k.pMastery * 100}%` }}
-                            />
-                          </div>
-                          <p className="m-0 mt-1 text-xs text-muted-foreground">
-                            {k.attemptsCount} attempts
-                          </p>
-                        </li>
-                      );
-                    })}
-                </ul>
-              </section>
-              <section className="rounded-lg border bg-card p-4">
-                <h2 className="mt-0 text-lg font-semibold">Review schedule</h2>
-                {reviews.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No reviews scheduled.
-                  </p>
-                ) : (
-                  <ul className="m-0 list-none space-y-2 p-0">
-                    {reviews.map((k) => {
-                      const due = new Date(k.nextReviewAt!);
-                      return (
-                        <li
-                          key={k.id}
-                          className="flex items-center justify-between rounded-md border p-3 text-sm"
-                        >
-                          <span className="flex items-center gap-2">
-                            <CalendarClock className="h-4 w-4 text-brand" />
-                            {k.kcName}
-                          </span>
-                          <span
-                            className={cn(
-                              due.getTime() < Date.now()
-                                ? 'font-medium text-destructive'
-                                : 'text-muted-foreground',
-                            )}
-                          >
-                            {due.getTime() < Date.now()
-                              ? 'Due now'
-                              : due.toLocaleDateString('en-US', {
-                                  dateStyle: 'medium',
-                                })}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </section>
-              <section className="rounded-lg border bg-card p-4">
-                <h2 className="mt-0 text-lg font-semibold">
-                  Subject competency
-                </h2>
-                {competencies.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No competency data yet.
-                  </p>
-                ) : (
-                  <ul className="m-0 list-none space-y-2 p-0">
-                    {competencies.map((c) => (
-                      <li
-                        key={c.id}
-                        className="flex justify-between rounded-md border p-3 text-sm"
-                      >
-                        <span>{c.subjectName}</span>
-                        <span className="text-muted-foreground">
-                          Ability {c.abilityScore.toFixed(2)} · {c.quizzesTaken}{' '}
-                          quizzes
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            </div>
-          );
-        }}
+        {(kcs) => <MasteryContent kcs={kcs} />}
       </AsyncView>
     </div>
   );

@@ -11,7 +11,7 @@ const tabs = [
   { label: 'Members', to: 'members' },
   { label: 'Grades', to: 'grades' },
   { label: 'Question bank', to: 'question-bank' },
-  { label: 'Competencies' },
+  { label: 'Competencies', to: 'competencies' },
 ];
 
 /** Banner + tab bar shared by the Course / Members pages of one class (lecturer). */

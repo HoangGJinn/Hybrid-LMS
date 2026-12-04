@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Like, QueryFailedError, Repository } from 'typeorm';
+import { DataSource, In, Like, QueryFailedError, Repository } from 'typeorm';
 import { Document } from '../entities/document.entity.js';
 import { KnowledgeComponent } from '../entities/knowledge-component.entity.js';
 
@@ -33,6 +33,10 @@ export class KnowledgeComponentRepository {
 
   async findById(id: string): Promise<KnowledgeComponent | null> {
     return this.kcOrmRepository.findOne({ where: { id } });
+  }
+
+  async findByIds(ids: readonly string[]): Promise<KnowledgeComponent[]> {
+    return ids.length === 0 ? [] : this.kcOrmRepository.find({ where: { id: In([...ids]) } });
   }
 
   async save(kc: KnowledgeComponent): Promise<KnowledgeComponent> {

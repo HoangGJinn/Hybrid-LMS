@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { masteryKeys } from '@features/mastery';
 import { quizService } from '../api/quiz.service';
 import { quizKeys } from '../api/queryKeys';
 import type { QuizAnswer, QuizSession } from '../types/quizzes.types';
@@ -19,6 +20,8 @@ export const useAnswerQuestion = (quizId: string) => {
           correctCount: questions.filter((q) => q.isCorrect).length,
         };
       });
+      // Every answer moves the topic's mastery, so refresh it instead of waiting for the quiz to finish.
+      return queryClient.invalidateQueries({ queryKey: masteryKeys.all });
     },
   });
 };

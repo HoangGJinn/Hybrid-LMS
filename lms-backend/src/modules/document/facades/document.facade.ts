@@ -3,6 +3,7 @@ import type { AuthenticatedUser } from '../../../common/types/authenticated-user
 import { AcademicFacade } from '../../academic/facades/academic.facade.js';
 import { ContentFacade } from '../../content/facades/content.facade.js';
 import { DocumentRepository } from '../repositories/document.repository.js';
+import { KnowledgeComponentRepository } from '../repositories/knowledge-component.repository.js';
 import type { GenerationSource } from '../types/generation-source.type.js';
 
 const PDF_CONTENT_TYPE = 'application/pdf';
@@ -14,6 +15,7 @@ export class DocumentFacade {
     private readonly documentRepository: DocumentRepository,
     private readonly academicFacade: AcademicFacade,
     private readonly contentFacade: ContentFacade,
+    private readonly kcRepository: KnowledgeComponentRepository,
   ) {}
 
   /** Tài liệu của một lớp (id, tiêu đề, topic) cho giảng viên quản lý lớp đó; dùng để gom ngân hàng câu hỏi theo khoá học. */
@@ -25,6 +27,19 @@ export class DocumentFacade {
     const ids = await this.contentFacade.getDocumentIdsInClass(classId);
     const documents = await this.documentRepository.findByIds(ids);
     return documents.map((d) => ({ id: d.id, title: d.title, kcId: d.kcId }));
+  }
+
+  /** Topic (KC) của các tài liệu trong lớp, theo tên; giảng viên quản lý lớp đó. Dùng để dựng bảng mastery của lớp. */
+  async getClassTopics(
+    classId: string,
+    user: AuthenticatedUser,
+  ): Promise<{ kcId: string; name: string }[]> {
+    const documents = await this.getClassDocuments(classId, user);
+    const kcIds = [...new Set(documents.flatMap((d) => (d.kcId ? [d.kcId] : [])))];
+    const topics = await this.kcRepository.findByIds(kcIds);
+    return topics
+      .map((kc) => ({ kcId: kc.id, name: kc.name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   /** Tài liệu đích để import/export câu hỏi: giảng viên quản lý lớp, tài liệu thuộc lớp và đã gắn topic (KC). */
