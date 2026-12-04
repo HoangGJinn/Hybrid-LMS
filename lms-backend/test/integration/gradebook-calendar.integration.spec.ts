@@ -193,21 +193,35 @@ describe('Gradebook & Calendar Integration (GradebookService + CalendarService +
     const colExamId = randomUUID();
     const colHwId = randomUUID();
     gradebookStore.state.columns = [
-      { id: colExamId, kind: 'exam', title: 'Final Exam', maxScore: 10, order: 2 },
-      { id: colHwId, kind: 'assignment', title: 'Lab 1', maxScore: 10, order: 1 },
+      {
+        id: colExamId,
+        label: 'GK',
+        title: 'Final Exam',
+        kind: 'midterm',
+        sectionId,
+        sectionName: 'Main',
+        order: 2,
+      },
+      {
+        id: colHwId,
+        label: 'BT1',
+        title: 'Lab 1',
+        kind: 'assignment',
+        sectionId,
+        sectionName: 'Main',
+        order: 1,
+      },
     ];
     gradebookStore.state.students = [
       {
-        studentId: 'stu-b',
+        id: 'stu-b',
         studentCode: 'SV26000002',
         fullName: 'Tran Van B',
-        email: 'b@school.edu.vn',
       },
       {
-        studentId: 'stu-a',
+        id: 'stu-a',
         studentCode: 'SV26000001',
         fullName: 'Nguyen Van A',
-        email: 'a@school.edu.vn',
       },
     ];
     gradebookStore.state.scores = [
@@ -226,7 +240,9 @@ describe('Gradebook & Calendar Integration (GradebookService + CalendarService +
       'SV26000001',
       'SV26000002',
     ]);
-    expect(full.summary.totalStudents).toBe(2);
+    expect(full.rows[0].processAvg).toBe(8);
+    expect(full.rows[0].testAvg).toBe(10);
+    expect(full.summary.studentCount).toBe(2);
 
     const searched = await gradebookService.getGradebook(
       classId,
@@ -240,10 +256,9 @@ describe('Gradebook & Calendar Integration (GradebookService + CalendarService +
   it('exports gradebook workbook for owning lecturer and blocks students via ClassAccessPolicy', async () => {
     gradebookStore.state.students = [
       {
-        studentId: studentActor.id,
+        id: studentActor.id,
         studentCode: 'SV26000001',
         fullName: 'Student One',
-        email: studentActor.email,
       },
     ];
 

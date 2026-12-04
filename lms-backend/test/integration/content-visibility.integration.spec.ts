@@ -342,7 +342,7 @@ describe('ContentModule Integration (SectionService + ClassAssignment/Exam + Con
     await sectionService.setItemCompleted(
       classId,
       videoId,
-      { isCompleted: true },
+      { completed: true },
       studentActor,
     );
     const afterFirst = await sectionService.findByClass(classId, studentActor);
@@ -352,7 +352,7 @@ describe('ContentModule Integration (SectionService + ClassAssignment/Exam + Con
     await sectionService.setItemCompleted(
       classId,
       videoId,
-      { isCompleted: true },
+      { completed: true },
       studentActor,
     );
 
@@ -360,7 +360,7 @@ describe('ContentModule Integration (SectionService + ClassAssignment/Exam + Con
       sectionService.setItemCompleted(
         classId,
         hiddenItemId,
-        { isCompleted: true },
+        { completed: true },
         studentActor,
       ),
     ).rejects.toThrow();
@@ -369,7 +369,7 @@ describe('ContentModule Integration (SectionService + ClassAssignment/Exam + Con
       sectionService.setItemCompleted(
         classId,
         videoId,
-        { isCompleted: true },
+        { completed: true },
         outsiderActor,
       ),
     ).rejects.toThrow(ForbiddenException);

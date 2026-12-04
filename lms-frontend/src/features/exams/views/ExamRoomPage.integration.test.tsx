@@ -129,6 +129,12 @@ describe('ExamRoomPage Integration (Lobby + ActiveAttemptRoom + Autosave + Palet
     window.localStorage.clear();
     window.scrollTo = vi.fn();
     Element.prototype.scrollIntoView = vi.fn();
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    };
   });
 
   it('loads lobby, starts attempt, and restores pre-saved answers into QuestionPalette', async () => {
@@ -196,7 +202,9 @@ describe('ExamRoomPage Integration (Lobby + ActiveAttemptRoom + Autosave + Palet
     });
     await user.click(q2PaletteBtn);
 
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    await waitFor(() => {
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    });
     expect(screen.getByLabelText(/A\.\s*OK/i)).toBeChecked();
   });
 
@@ -267,7 +275,7 @@ describe('ExamRoomPage Integration (Lobby + ActiveAttemptRoom + Autosave + Palet
     await waitFor(() => {
       expect(examService.submitSession).toHaveBeenCalledTimes(1);
     });
-    expect(await screen.findByText(/5\.00/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Score: 5\.00 \/ 10/i)).toBeInTheDocument();
   });
 
   it('displays error feedback when loading lobby or submitting attempt fails', async () => {

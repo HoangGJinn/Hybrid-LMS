@@ -106,108 +106,108 @@ describe('Auth Flow Integration (Login + useLogin + ProtectedRoute + RoleRedirec
 
   it('logs in as STUDENT, saves token in Zustand store, and redirects to student dashboard', async () => {
     const user = userEvent.setup();
-    const studentUser = makeAuthUser({
-      id: 'stu-1',
-      email: 'student1@school.edu.vn',
-      fullName: 'Student One',
-      role: 'STUDENT',
-      code: 'SV26000001',
+      const studentUser = makeAuthUser({
+        id: 'stu-1',
+        email: 'student1@school.edu.vn',
+        fullName: 'Student One',
+        role: 'STUDENT',
+        code: 'SV26000001',
     });
-    vi.mocked(authService.login).mockResolvedValue({
-      accessToken: 'jwt-student-token',
-      user: studentUser,
-    });
-    vi.mocked(authService.getMe).mockResolvedValue(studentUser);
-
-    renderWithProviders(<AuthAppHarness />, { initialEntries: ['/login'] });
-
-    await user.type(
-      screen.getByLabelText(/username, email, or student\/teacher id/i),
-      'student1@school.edu.vn',
-    );
-    await user.type(screen.getByLabelText(/^password$/i), 'Password123!');
-    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
-
-    expect(
-      await screen.findByText('Student Dashboard View'),
-    ).toBeInTheDocument();
-    expect(useAuthStore.getState().token).toBe('jwt-student-token');
-    expect(useAuthStore.getState().isAuthenticated).toBe(true);
+  vi.mocked(authService.login).mockResolvedValue({
+    accessToken: 'jwt-student-token',
+    user: studentUser,
   });
+  vi.mocked(authService.getMe).mockResolvedValue(studentUser);
 
-  it('logs in as LECTURER and redirects via RoleRedirect to lecturer dashboard', async () => {
-    const user = userEvent.setup();
+  renderWithProviders(<AuthAppHarness />, { initialEntries: ['/login'] });
+
+  await user.type(
+    screen.getByLabelText(/username, email, or student\/teacher id/i),
+    'student1@school.edu.vn',
+  );
+  await user.type(screen.getByLabelText(/^password$/i), 'Password123!');
+  await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+  expect(
+    await screen.findByText('Student Dashboard View'),
+  ).toBeInTheDocument();
+  expect(useAuthStore.getState().token).toBe('jwt-student-token');
+  expect(useAuthStore.getState().isAuthenticated).toBe(true);
+});
+
+it('logs in as LECTURER and redirects via RoleRedirect to lecturer dashboard', async () => {
+  const user = userEvent.setup();
     const lecturerUser = makeAuthUser({
       id: 'lec-1',
       email: 'lecturer1@school.edu.vn',
       fullName: 'Lecturer One',
       role: 'LECTURER',
       code: 'GV26000001',
-    });
-    vi.mocked(authService.login).mockResolvedValue({
-      accessToken: 'jwt-lecturer-token',
-      user: lecturerUser,
-    });
-    vi.mocked(authService.getMe).mockResolvedValue(lecturerUser);
+  });
+vi.mocked(authService.login).mockResolvedValue({
+  accessToken: 'jwt-lecturer-token',
+  user: lecturerUser,
+});
+vi.mocked(authService.getMe).mockResolvedValue(lecturerUser);
 
-    renderWithProviders(<AuthAppHarness />, { initialEntries: ['/login'] });
+renderWithProviders(<AuthAppHarness />, { initialEntries: ['/login'] });
 
-    await user.type(
-      screen.getByLabelText(/username, email, or student\/teacher id/i),
-      'GV26000001',
-    );
-    await user.type(screen.getByLabelText(/^password$/i), 'Password123!');
-    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+await user.type(
+  screen.getByLabelText(/username, email, or student\/teacher id/i),
+  'GV26000001',
+);
+await user.type(screen.getByLabelText(/^password$/i), 'Password123!');
+await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
-    expect(
-      await screen.findByText('Lecturer Dashboard View'),
-    ).toBeInTheDocument();
-    expect(useAuthStore.getState().token).toBe('jwt-lecturer-token');
+expect(
+  await screen.findByText('Lecturer Dashboard View'),
+).toBeInTheDocument();
+expect(useAuthStore.getState().token).toBe('jwt-lecturer-token');
   });
 
-  it('shows error toast and keeps store unauthenticated when login fails', async () => {
-    const user = userEvent.setup();
-    vi.mocked(authService.login).mockRejectedValue(
-      new Error('Invalid username or password'),
-    );
+it('shows error toast and keeps store unauthenticated when login fails', async () => {
+  const user = userEvent.setup();
+  vi.mocked(authService.login).mockRejectedValue(
+    new Error('Invalid username or password'),
+  );
 
-    renderWithProviders(<AuthAppHarness />, { initialEntries: ['/login'] });
+  renderWithProviders(<AuthAppHarness />, { initialEntries: ['/login'] });
 
-    await user.type(
-      screen.getByLabelText(/username, email, or student\/teacher id/i),
-      'wrong@school.edu.vn',
-    );
-    await user.type(screen.getByLabelText(/^password$/i), 'WrongPass');
-    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+  await user.type(
+    screen.getByLabelText(/username, email, or student\/teacher id/i),
+    'wrong@school.edu.vn',
+  );
+  await user.type(screen.getByLabelText(/^password$/i), 'WrongPass');
+  await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalled();
-    });
-    expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAuthStore.getState().token).toBeNull();
-    expect(
-      screen.getByRole('heading', { name: /welcome back/i }),
-    ).toBeInTheDocument();
+  await waitFor(() => {
+    expect(toast.error).toHaveBeenCalled();
+  });
+  expect(useAuthStore.getState().isAuthenticated).toBe(false);
+  expect(useAuthStore.getState().token).toBeNull();
+  expect(
+    screen.getByRole('heading', { name: /welcome back/i }),
+  ).toBeInTheDocument();
+});
+
+it('blocks ADMIN accounts from entering learning portal ProtectedRoute', async () => {
+  useAuthStore.setState({ token: 'admin-token', isAuthenticated: true });
+  vi.mocked(authService.getMe).mockResolvedValue(
+    makeAuthUser({
+      id: 'adm-1',
+      email: 'admin@school.edu.vn',
+      fullName: 'Admin',
+      role: 'ADMIN',
+      code: null,
+    }),
+  );
+
+  renderWithProviders(<AuthAppHarness />, {
+    initialEntries: ['/student/dashboard'],
   });
 
-  it('blocks ADMIN accounts from entering learning portal ProtectedRoute', async () => {
-    useAuthStore.setState({ token: 'admin-token', isAuthenticated: true });
-    vi.mocked(authService.getMe).mockResolvedValue(
-      makeAuthUser({
-        id: 'adm-1',
-        email: 'admin@school.edu.vn',
-        fullName: 'Admin',
-        role: 'ADMIN',
-        code: null,
-      }),
-    );
-
-    renderWithProviders(<AuthAppHarness />, {
-      initialEntries: ['/student/dashboard'],
-    });
-
-    expect(
-      await screen.findByRole('heading', { name: /welcome back/i }),
-    ).toBeInTheDocument();
-  });
+  expect(
+    await screen.findByRole('heading', { name: /welcome back/i }),
+  ).toBeInTheDocument();
+});
 });
