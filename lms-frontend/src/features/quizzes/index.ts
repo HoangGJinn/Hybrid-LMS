@@ -13,3 +13,5 @@ export type {
   QuizSessionSummary,
   StartQuizRequest,
 } from './types/quizzes.types';
+export { ReviewPanel } from './components/ReviewPanel';
+

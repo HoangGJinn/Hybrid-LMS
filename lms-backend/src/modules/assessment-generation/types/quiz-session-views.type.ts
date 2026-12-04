@@ -61,7 +61,7 @@ export class QuizSessionView {
       .map((item) => QuizSessionView.questionFrom(item, answerByQuestion.get(item.id), closed));
     return new QuizSessionView(
       quiz.id,
-      `Ôn tập: ${quiz.knowledgeComponent?.name ?? 'Tài liệu'}`,
+      quiz.knowledgeComponent ? `Ôn tập: ${quiz.knowledgeComponent.name}` : 'Ôn tập tổng hợp',
       quiz.type,
       quiz.status,
       questions.length,

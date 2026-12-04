@@ -42,6 +42,17 @@ export class DocumentFacade {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  /** Các tài liệu đã gắn topic của một lớp, cho sinh viên xem được lớp đó; dùng để ôn tổng hợp nhiều topic. */
+  async getClassPracticeTargets(
+    classId: string,
+    user: AuthenticatedUser,
+  ): Promise<{ documentId: string; kcId: string }[]> {
+    await this.academicFacade.assertCanViewClass(classId, user);
+    const ids = await this.contentFacade.getDocumentIdsInClass(classId);
+    const documents = await this.documentRepository.findByIds(ids);
+    return documents.flatMap((d) => (d.kcId ? [{ documentId: d.id, kcId: d.kcId }] : []));
+  }
+
   /** Tài liệu đích để import/export câu hỏi: giảng viên quản lý lớp, tài liệu thuộc lớp và đã gắn topic (KC). */
   async getQuestionTarget(
     classId: string,

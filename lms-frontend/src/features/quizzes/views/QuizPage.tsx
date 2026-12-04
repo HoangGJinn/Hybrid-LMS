@@ -66,6 +66,12 @@ const QuizRunner = ({
     );
   };
 
+  /** After finishing, go back to page 1 (question 1); the score panel renders under Progress. */
+  const handleFinish = () =>
+    finishQuiz.mutate(quiz.id, {
+      onSuccess: () => goToPage(0),
+    });
+
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader
@@ -73,22 +79,6 @@ const QuizRunner = ({
         subtitle={`${total} questions · page ${page + 1} of ${pageCount}`}
         actions={<StatusBadge status={quiz.status} />}
       />
-      {finished && quiz.score !== null && (
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4 rounded-xl border border-primary/30 bg-primary/15 p-5">
-          <div>
-            <p className="m-0 text-sm text-muted-foreground">Your score</p>
-            <p className="m-0 text-3xl font-bold text-brand">
-              {quiz.score} / 10
-            </p>
-          </div>
-          <div className="text-sm text-muted-foreground">
-            {quiz.correctCount} of {total} correct
-          </div>
-          <Button asChild variant="outline">
-            <Link to={courseBase}>Back to course</Link>
-          </Button>
-        </div>
-      )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0">
           <ol className="m-0 space-y-4 p-0">
@@ -104,7 +94,7 @@ const QuizRunner = ({
           </ol>
           <QuizPagination page={page} pageCount={pageCount} onChange={goToPage} />
         </div>
-        <aside>
+        <aside className="space-y-4">
           <QuizNavigator
             quiz={quiz}
             currentPage={page}
@@ -113,8 +103,23 @@ const QuizRunner = ({
             isFinishing={finishQuiz.isPending}
             isFinishError={finishQuiz.isError}
             onSelect={goToQuestion}
-            onFinish={() => finishQuiz.mutate(quiz.id)}
+            onFinish={handleFinish}
           />
+
+          {finished && quiz.score !== null && (
+            <div className="rounded-xl border border-primary/30 bg-primary/15 p-5">
+              <p className="m-0 text-sm text-muted-foreground">Your score</p>
+              <p className="m-0 text-3xl font-bold text-brand">
+                {quiz.score} / 10
+              </p>
+              <p className="m-0 mt-1 text-sm text-muted-foreground">
+                {quiz.correctCount} of {total} correct
+              </p>
+              <Button asChild variant="outline" className="mt-4 w-full">
+                <Link to={courseBase}>Back to course</Link>
+              </Button>
+            </div>
+          )}
         </aside>
       </div>
     </div>

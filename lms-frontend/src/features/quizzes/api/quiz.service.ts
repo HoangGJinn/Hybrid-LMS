@@ -8,6 +8,7 @@ import type {
   QuizSession,
   StartQuizRequest,
 } from '../types/quizzes.types';
+import type { StartReviewRequest } from '../types/review.types';
 
 const BASE = '/api/quiz-sessions';
 const SCORE_SCALE = 10;
@@ -38,14 +39,14 @@ const view = (session: QuizSession): QuizSession => {
   };
 };
 
-const buildMockSession = (): QuizSession => {
+const buildMockSession = (kind: { title?: string; type?: string } = {}): QuizSession => {
   const source = mockQuizzes[0];
   // Repeat the few mock questions so pagination and the question grid can be tried out.
   const questions = Array.from({ length: 12 }, (_, n) => source.questions[n % source.questions.length]);
   return {
     id: crypto.randomUUID(),
-    title: `Practice: ${source.title}`,
-    type: 'practice_topic',
+    title: kind.title ?? `Practice: ${source.title}`,
+    type: kind.type ?? 'practice_topic',
     status: 'IN_PROGRESS',
     numQuestions: questions.length,
     answeredCount: 0,
@@ -128,6 +129,14 @@ export const quizService = {
   start: (req: StartQuizRequest): Promise<QuizSession> => {
     if (!USE_MOCK) return post(BASE, req);
     const session = buildMockSession();
+    mockSessions.set(session.id, session);
+    return delay(view(session));
+  },
+
+  /** Mixed review of every topic of a class; weak and not-yet-confident topics get more questions. */
+  startReview: (req: StartReviewRequest): Promise<QuizSession> => {
+    if (!USE_MOCK) return post(`${BASE}/review`, req);
+    const session = buildMockSession({ title: 'Mixed review', type: 'practice_course' });
     mockSessions.set(session.id, session);
     return delay(view(session));
   },

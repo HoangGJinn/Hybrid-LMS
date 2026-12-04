@@ -3,11 +3,16 @@ import { Auth } from '../../../common/decorators/auth.decorator.js';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator.js';
 import { Role } from '../../../common/enums/role.enum.js';
 import { AuthenticatedUser } from '../../../common/types/authenticated-user.type.js';
-import { AnswerQuestionDto, PracticeInfoQueryDto, StartQuizSessionDto } from '../dto/quiz-session.dto.js';
+import {
+  AnswerQuestionDto,
+  PracticeInfoQueryDto,
+  StartQuizSessionDto,
+  StartReviewSessionDto,
+} from '../dto/quiz-session.dto.js';
 import { QuizSessionService } from '../services/quiz-session.service.js';
 import type { PracticeInfoView, QuizSessionQuestionView, QuizSessionView } from '../types/quiz-session-views.type.js';
 
-/** Sinh viên làm quiz ôn tập từ câu hỏi đã duyệt của một tài liệu. */
+/** Sinh viên làm quiz ôn tập từ câu hỏi đã duyệt của một tài liệu hoặc của cả lớp. */
 @Controller('quiz-sessions')
 export class QuizSessionController {
   constructor(private readonly sessions: QuizSessionService) {}
@@ -24,6 +29,14 @@ export class QuizSessionController {
   @HttpCode(HttpStatus.CREATED)
   start(@Body() dto: StartQuizSessionDto, @CurrentUser() user: AuthenticatedUser): Promise<QuizSessionView> {
     return this.sessions.start(dto, user);
+  }
+
+  /** Ôn tổng hợp nhiều topic của lớp: topic yếu và chưa chắc chắn được hỏi nhiều hơn. */
+  @Post('review')
+  @Auth(Role.STUDENT)
+  @HttpCode(HttpStatus.CREATED)
+  startReview(@Body() dto: StartReviewSessionDto, @CurrentUser() user: AuthenticatedUser): Promise<QuizSessionView> {
+    return this.sessions.startReview(dto, user);
   }
 
   @Get(':quizId')

@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
-import { BKT_PARAMS } from '../constants/bkt.constant.js';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository, type EntityManager } from 'typeorm';
+import { BKT_PARAMS, MIN_CONFIDENT_ATTEMPTS } from '../constants/bkt.constant.js';
 import { StudentKcMasteryHistory } from '../entities/student-kc-mastery-history.entity.js';
 import { StudentKcMastery } from '../entities/student-kc-mastery.entity.js';
 import { updateKnowledge } from '../utils/bkt.util.js';
+import { masteryLevelOf, type MasteryLevelKey } from '../utils/mastery-level.util.js';
 
 const PRECISION = 1000; // cột numeric(4,3)
 const round3 = (value: number): number => Math.round(value * PRECISION) / PRECISION;
@@ -16,9 +18,18 @@ export interface RecordedAnswer {
   readonly isCorrect: boolean;
 }
 
-/** Cổng để module khác cập nhật mastery của sinh viên. */
+/** Hồ sơ mastery rút gọn của một topic, đủ để module khác quyết định hỏi gì. */
+export interface KcMasteryProfile {
+  readonly level: MasteryLevelKey;
+  /** false khi số lần làm còn ít (dưới MIN_CONFIDENT_ATTEMPTS). */
+  readonly confident: boolean;
+}
+
+/** Cổng để module khác cập nhật và đọc mastery của sinh viên. */
 @Injectable()
 export class MasteryFacade {
+  constructor(@InjectRepository(StudentKcMastery) private readonly mastery: Repository<StudentKcMastery>) {}
+
   /**
    * Cập nhật p_know của (sinh viên, KC) bằng BKT cơ bản và ghi lịch sử trước/sau.
    * Chạy trong transaction của người gọi (`manager`) để câu trả lời và mastery cùng thành công hoặc cùng bị huỷ.
@@ -56,5 +67,17 @@ export class MasteryFacade {
       },
     );
     await manager.insert(StudentKcMasteryHistory, { studentId, kcId, answerId, pBefore, pAfter });
+  }
+
+  /** Hồ sơ mastery của sinh viên theo từng topic; topic chưa có dòng nào thì không có trong kết quả. */
+  async getTopicProfiles(studentId: string, kcIds: readonly string[]): Promise<Map<string, KcMasteryProfile>> {
+    if (kcIds.length === 0) return new Map();
+    const rows = await this.mastery.find({ where: { studentId, kcId: In([...kcIds]) } });
+    return new Map(
+      rows.map((row) => [
+        row.kcId,
+        { level: masteryLevelOf(row.pMastery), confident: row.attemptsCount >= MIN_CONFIDENT_ATTEMPTS },
+      ]),
+    );
   }
 }

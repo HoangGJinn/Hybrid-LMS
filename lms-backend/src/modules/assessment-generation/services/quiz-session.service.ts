@@ -10,7 +10,7 @@ import {
   MIN_PRACTICE_QUESTIONS,
   RECENT_SESSIONS_LIMIT,
 } from '../constants/quiz-session.constant.js';
-import type { AnswerQuestionDto, StartQuizSessionDto } from '../dto/quiz-session.dto.js';
+import type { AnswerQuestionDto, StartQuizSessionDto, StartReviewSessionDto } from '../dto/quiz-session.dto.js';
 import { QuizInstanceAnswer } from '../entities/quiz-instance-answer.entity.js';
 import { QuizInstanceQuestion } from '../entities/quiz-instance-question.entity.js';
 import { QuizInstance } from '../entities/quiz-instance.entity.js';
@@ -19,11 +19,23 @@ import { QuestionStatus } from '../enums/question-status.enum.js';
 import { QuizInstanceStatus } from '../enums/quiz-instance-status.enum.js';
 import { QuizInstanceType } from '../enums/quiz-instance-type.enum.js';
 import { shuffle } from '../utils/question-draft.util.js';
-import { pickRandom, scoreOutOfScale } from '../utils/quiz-session.util.js';
+import {
+  difficultyRankOf,
+  selectPracticeQuestions,
+  type CandidateQuestion,
+  type PriorOutcome,
+} from '../utils/question-selection.util.js';
+import { scoreOutOfScale } from '../utils/quiz-session.util.js';
 import { QuizSessionView, type PracticeInfoView, type QuizSessionQuestionView } from '../types/quiz-session-views.type.js';
 
 const OPEN_STATUSES = [QuizInstanceStatus.CREATED, QuizInstanceStatus.IN_PROGRESS];
 const UNIQUE_VIOLATION = '23505';
+
+interface SessionKind {
+  readonly type: QuizInstanceType;
+  /** Chỉ có giá trị với phiên ôn một topic. */
+  readonly kcId: string | null;
+}
 
 /**
  * Sinh viên ôn tập theo tài liệu: bốc ngẫu nhiên câu đã duyệt của tài liệu, làm bài, nộp và xem đáp án.
@@ -65,19 +77,45 @@ export class QuizSessionService {
     };
   }
 
+  /** Ôn một tài liệu (một topic): ưu tiên câu chưa làm / làm sai, độ khó theo mastery của topic. */
   async start(dto: StartQuizSessionDto, user: AuthenticatedUser): Promise<QuizSessionView> {
     const target = await this.documents.getPracticeTarget(dto.classId, dto.documentId, user);
-    const pool = await this.approvedQuestionsOf(target.documentId).select('q.id', 'id').getRawMany<{ id: string }>();
+    return this.startSession(user, { type: QuizInstanceType.PRACTICE_TOPIC, kcId: target.kcId }, [target.documentId], dto.numQuestions);
+  }
+
+  /** Ôn tổng hợp mọi tài liệu của lớp: topic yếu và chưa chắc chắn nhận nhiều câu hơn. */
+  async startReview(dto: StartReviewSessionDto, user: AuthenticatedUser): Promise<QuizSessionView> {
+    const targets = await this.documents.getClassPracticeTargets(dto.classId, user);
+    return this.startSession(
+      user,
+      { type: QuizInstanceType.PRACTICE_COURSE, kcId: null },
+      targets.map((t) => t.documentId),
+      dto.numQuestions,
+    );
+  }
+
+  private async startSession(
+    user: AuthenticatedUser,
+    kind: SessionKind,
+    documentIds: readonly string[],
+    requested: number | undefined,
+  ): Promise<QuizSessionView> {
+    const pool = await this.candidatesOf(documentIds);
     if (pool.length < MIN_PRACTICE_QUESTIONS) {
       throw new BadRequestException(
-        `Tài liệu cần ít nhất ${MIN_PRACTICE_QUESTIONS} câu hỏi đã duyệt để ôn tập (hiện có ${pool.length})`,
+        `Cần ít nhất ${MIN_PRACTICE_QUESTIONS} câu hỏi đã duyệt để ôn tập (hiện có ${pool.length})`,
       );
     }
-    const wanted = dto.numQuestions ?? DEFAULT_PRACTICE_QUESTIONS;
-    const picked = pickRandom(
-      pool.map((row) => row.id),
-      wanted,
-    );
+    const [history, profiles] = await Promise.all([
+      this.priorOutcomes(user.id, pool.map((q) => q.id)),
+      this.mastery.getTopicProfiles(user.id, [...new Set(pool.map((q) => q.kcId))]),
+    ]);
+    const picked = selectPracticeQuestions({
+      candidates: pool,
+      history,
+      profiles,
+      count: requested ?? DEFAULT_PRACTICE_QUESTIONS,
+    });
     const bank = await this.questions.find({ where: { id: In(picked) }, relations: { options: true } });
     const byId = new Map(bank.map((q) => [q.id, q]));
 
@@ -85,8 +123,8 @@ export class QuizSessionService {
       const quiz = await manager.save(
         manager.create(QuizInstance, {
           studentId: user.id,
-          type: QuizInstanceType.PRACTICE_TOPIC,
-          kcId: target.kcId,
+          type: kind.type,
+          kcId: kind.kcId,
           numQuestions: picked.length,
           status: QuizInstanceStatus.IN_PROGRESS,
         }),
@@ -177,6 +215,36 @@ export class QuizSessionService {
       await manager.update(QuizInstance, { id: quiz.id }, { score: scoreOutOfScale(correct, total) });
     });
     return this.findOne(quizId, user);
+  }
+
+  /** Câu đã duyệt của các tài liệu, kèm topic và độ khó, để chọn câu. */
+  private async candidatesOf(documentIds: readonly string[]): Promise<CandidateQuestion[]> {
+    if (documentIds.length === 0) return [];
+    const rows = await this.questions
+      .createQueryBuilder('q')
+      .innerJoin('q.sourceSegment', 'segment')
+      .select(['q.id', 'q.kcId', 'q.difficulty'])
+      .where('q.status = :status', { status: QuestionStatus.APPROVED })
+      .andWhere('segment.documentId IN (:...documentIds)', { documentIds: [...documentIds] })
+      .getMany();
+    return rows.map((q) => ({ id: q.id, kcId: q.kcId, difficulty: difficultyRankOf(q.difficulty) }));
+  }
+
+  /**
+   * Kết quả lần trả lời gần nhất của sinh viên cho từng câu trong ngân hàng. Câu bỏ trống khi nộp bài
+   * (không có đáp án đã chọn) không tính là đã làm, giống cách mastery bỏ qua chúng.
+   */
+  private async priorOutcomes(studentId: string, questionIds: readonly string[]): Promise<Map<string, PriorOutcome>> {
+    if (questionIds.length === 0) return new Map();
+    const rows = await this.quizzes.manager.query<{ questionId: string; isCorrect: boolean }[]>(
+      `SELECT DISTINCT ON (qi.question_id) qi.question_id AS "questionId", a.is_correct AS "isCorrect"
+         FROM quiz_instance_answers a
+         JOIN quiz_instance_questions qi ON qi.id = a.question_id
+        WHERE a.student_id = $1 AND a.selected_option_id IS NOT NULL AND qi.question_id = ANY($2::uuid[])
+        ORDER BY qi.question_id, a.answered_at DESC`,
+      [studentId, [...questionIds]],
+    );
+    return new Map(rows.map((r) => [r.questionId, r.isCorrect ? 'correct' : 'wrong']));
   }
 
   /** Câu đã duyệt của một tài liệu (qua đoạn nguồn, giống cách ngân hàng câu hỏi của giảng viên). */

@@ -19,6 +19,19 @@ export class StartQuizSessionDto {
   readonly numQuestions?: number;
 }
 
+/** Ôn tổng hợp: câu hỏi của mọi tài liệu (mọi topic) trong lớp, topic yếu được ưu tiên. */
+export class StartReviewSessionDto {
+  @IsUUID()
+  readonly classId: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(MIN_PRACTICE_QUESTIONS)
+  @Max(MAX_PRACTICE_QUESTIONS)
+  readonly numQuestions?: number;
+}
+
 export class PracticeInfoQueryDto {
   @IsUUID()
   readonly classId: string;
