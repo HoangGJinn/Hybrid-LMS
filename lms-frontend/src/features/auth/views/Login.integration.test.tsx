@@ -40,6 +40,16 @@ vi.mock('sonner', () => ({
   },
 }));
 
+const makeAuthUser = (
+  overrides: Pick<AuthUser, 'id' | 'email' | 'fullName' | 'role' | 'code'>,
+): AuthUser => ({
+  avatarUrl: null,
+  isActive: true,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  ...overrides,
+});
+
 const HOME_BY_ROLE: Record<UserRole, string> = {
   STUDENT: '/student/dashboard',
   LECTURER: '/lecturer/dashboard',
@@ -81,7 +91,7 @@ describe('Auth Flow Integration (Login + useLogin + ProtectedRoute + RoleRedirec
     vi.clearAllMocks();
     resetAuthStore();
     vi.mocked(refreshAccessToken).mockRejectedValue(new Error('No session'));
-    vi.mocked(authService.getMe).mockResolvedValue(undefined);
+    vi.mocked(authService.getMe).mockRejectedValue(new Error('Unauthorized'));
   });
 
   it('redirects unauthenticated access on ProtectedRoute to /login', async () => {
@@ -96,13 +106,13 @@ describe('Auth Flow Integration (Login + useLogin + ProtectedRoute + RoleRedirec
 
   it('logs in as STUDENT, saves token in Zustand store, and redirects to student dashboard', async () => {
     const user = userEvent.setup();
-    const studentUser: AuthUser = {
+    const studentUser = makeAuthUser({
       id: 'stu-1',
       email: 'student1@school.edu.vn',
       fullName: 'Student One',
       role: 'STUDENT',
       code: 'SV26000001',
-    };
+    });
     vi.mocked(authService.login).mockResolvedValue({
       accessToken: 'jwt-student-token',
       user: studentUser,
@@ -127,13 +137,13 @@ describe('Auth Flow Integration (Login + useLogin + ProtectedRoute + RoleRedirec
 
   it('logs in as LECTURER and redirects via RoleRedirect to lecturer dashboard', async () => {
     const user = userEvent.setup();
-    const lecturerUser: AuthUser = {
+    const lecturerUser = makeAuthUser({
       id: 'lec-1',
       email: 'lecturer1@school.edu.vn',
       fullName: 'Lecturer One',
       role: 'LECTURER',
       code: 'GV26000001',
-    };
+    });
     vi.mocked(authService.login).mockResolvedValue({
       accessToken: 'jwt-lecturer-token',
       user: lecturerUser,
@@ -182,13 +192,15 @@ describe('Auth Flow Integration (Login + useLogin + ProtectedRoute + RoleRedirec
 
   it('blocks ADMIN accounts from entering learning portal ProtectedRoute', async () => {
     useAuthStore.setState({ token: 'admin-token', isAuthenticated: true });
-    vi.mocked(authService.getMe).mockResolvedValue({
-      id: 'adm-1',
-      email: 'admin@school.edu.vn',
-      fullName: 'Admin',
-      role: 'ADMIN',
-      code: null,
-    });
+    vi.mocked(authService.getMe).mockResolvedValue(
+      makeAuthUser({
+        id: 'adm-1',
+        email: 'admin@school.edu.vn',
+        fullName: 'Admin',
+        role: 'ADMIN',
+        code: null,
+      }),
+    );
 
     renderWithProviders(<AuthAppHarness />, {
       initialEntries: ['/student/dashboard'],

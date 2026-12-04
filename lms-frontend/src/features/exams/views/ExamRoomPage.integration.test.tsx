@@ -16,7 +16,7 @@ vi.mock('../api/exam.service', () => ({
   examService: {
     getStudentLobby: vi.fn(),
     startOrResumeAttempt: vi.fn(),
-    saveAnswers: vi.fn(),
+    saveAttemptAnswers: vi.fn(),
     submitSession: vi.fn(),
     getAttemptReview: vi.fn(),
   },
@@ -152,11 +152,11 @@ describe('ExamRoomPage Integration (Lobby + ActiveAttemptRoom + Autosave + Palet
     ).toBeInTheDocument();
   });
 
-  it('updates draft state when selecting an option and flushes answers via examService.saveAnswers', async () => {
+  it('updates draft state when selecting an option and flushes answers via examService.saveAttemptAnswers', async () => {
     const user = userEvent.setup();
     vi.mocked(examService.getStudentLobby).mockResolvedValue(makeLobby());
     vi.mocked(examService.startOrResumeAttempt).mockResolvedValue(makeAttempt());
-    vi.mocked(examService.saveAnswers).mockResolvedValue({
+    vi.mocked(examService.saveAttemptAnswers).mockResolvedValue({
       savedQuestionIds: ['q1'],
       savedAt: new Date().toISOString(),
       deadline: new Date(Date.now() + 1_800_000).toISOString(),
@@ -169,14 +169,14 @@ describe('ExamRoomPage Integration (Lobby + ActiveAttemptRoom + Autosave + Palet
     await user.click(await screen.findByLabelText(/A\.\s*OK/i));
     expect(screen.getByText(/1\/2 answered/i)).toBeInTheDocument();
 
-    // Opening submit review triggers flushDirty -> saveAnswers
+    // Opening submit review triggers flushDirty -> saveAttemptAnswers
     const reviewBtns = screen.getAllByRole('button', {
       name: /review & submit/i,
     });
     await user.click(reviewBtns[0]);
 
     await waitFor(() => {
-      expect(examService.saveAnswers).toHaveBeenCalledWith('session-1', [
+      expect(examService.saveAttemptAnswers).toHaveBeenCalledWith('session-1', [
         { questionId: 'q1', optionId: 'q1-a', optionIds: ['q1-a'] },
       ]);
     });
@@ -204,7 +204,7 @@ describe('ExamRoomPage Integration (Lobby + ActiveAttemptRoom + Autosave + Palet
     const user = userEvent.setup();
     vi.mocked(examService.getStudentLobby).mockResolvedValue(makeLobby());
     vi.mocked(examService.startOrResumeAttempt).mockResolvedValue(makeAttempt());
-    vi.mocked(examService.saveAnswers).mockResolvedValue({
+    vi.mocked(examService.saveAttemptAnswers).mockResolvedValue({
       savedQuestionIds: ['q1'],
       savedAt: new Date().toISOString(),
       deadline: new Date(Date.now() + 1_800_000).toISOString(),
