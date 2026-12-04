@@ -236,9 +236,46 @@ jobs:
           S3_UPLOAD_URL_TTL: 600
         run: pnpm test:e2e
 
+  integration-test:
+    name: 3c. Integration Test (BE + FE)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: |
+            lms-backend/pnpm-lock.yaml
+            lms-frontend/pnpm-lock.yaml
+
+      - name: Install & Integration Test Backend
+        working-directory: lms-backend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test:integration
+
+      - name: Install & Integration Test Frontend
+        working-directory: lms-frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test:integration
+
   security:
     name: 4. Security & Dependency Scan
-    needs: [test, api-test]
+    needs: [test, api-test, integration-test]
     runs-on: ubuntu-latest
     permissions:
       contents: read
