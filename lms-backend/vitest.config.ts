@@ -9,6 +9,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    exclude: ['test/integration/**', 'node_modules/**', 'dist/**'],
     coverage: {
       provider: 'v8',
       // 'lcov' là định dạng SonarQube đọc được để hiển thị % coverage trên dashboard
