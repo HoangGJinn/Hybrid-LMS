@@ -5,6 +5,8 @@ on:
     branches:
       - master
       - develop
+    tags:
+      - 'v*.*.*'
   pull_request:
     branches:
       - master
@@ -12,7 +14,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' && !startsWith(github.ref, 'refs/tags/v') }}
 
 env:
   REGISTRY: ghcr.io
@@ -262,8 +264,10 @@ jobs:
   package:
     name: 5. Package (Docker & Image Scan)
     needs: security
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.release.outputs.image_tag }}
     permissions:
       contents: read
       packages: write
@@ -271,6 +275,15 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Determine release image tag
+        id: release
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "image_tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "image_tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set lowercase image name
         run: echo "IMAGE_NAME=${GITHUB_REPOSITORY,,}-backend" >> $GITHUB_ENV
@@ -288,8 +301,9 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=latest
-            type=sha,format=short
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v') }}
+            type=semver,pattern={{raw}}
+            type=sha,format=short,prefix=
 
       - name: Prepare security reports directory
         run: mkdir -p security-reports
@@ -307,7 +321,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'image'
-          image-ref: '${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest'
+          image-ref: '${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.release.outputs.image_tag }}'
           scanners: 'vuln,secret'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
@@ -359,7 +373,7 @@ jobs:
   deploy-backend:
     name: 6a. Deploy Backend (EC2)
     needs: package
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -372,21 +386,52 @@ jobs:
           username: ${{ vars.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            set -e
             cd ~/hybrid-lms
 
-            # Cập nhật image mới nhất từ GHCR
-            docker compose pull backend
+            TARGET_TAG="${{ needs.package.outputs.image_tag }}"
+            PREV_IMAGE_ID=$(docker inspect --format='{{.Image}}' lms-backend 2>/dev/null || true)
 
-            # Khởi động lại container (chỉ tạo lại khi image thay đổi)
-            docker compose up -d backend
+            echo "Deploying backend image tag: ${TARGET_TAG}"
+            IMAGE_TAG="${TARGET_TAG}" docker compose pull backend
 
-            # Dọn dẹp các image cũ không còn sử dụng để tránh đầy ổ 30GB
+            START_OK=1
+            if ! IMAGE_TAG="${TARGET_TAG}" docker compose up -d backend; then
+              START_OK=0
+              echo "docker compose up failed for ${TARGET_TAG}."
+            fi
+
+            HEALTHY=0
+            if [ "$START_OK" -eq 1 ]; then
+              for i in $(seq 1 10); do
+                if curl -fsS http://127.0.0.1:9595/api/health >/dev/null; then
+                  HEALTHY=1
+                  break
+                fi
+                echo "Waiting for /api/health (attempt ${i}/10)..."
+                sleep 3
+              done
+            fi
+
+            if [ "$START_OK" -ne 1 ] || [ "$HEALTHY" -ne 1 ]; then
+              echo "Post-deploy health check failed. Logs:"
+              docker logs --tail 50 lms-backend || true
+              if [ -n "$PREV_IMAGE_ID" ]; then
+                echo "Auto-rolling back to previous image: ${PREV_IMAGE_ID}"
+                docker tag "$PREV_IMAGE_ID" ghcr.io/hoanggjinn/hybrid-lms-backend:rollback-prev
+                IMAGE_TAG="rollback-prev" docker compose up -d backend
+              fi
+              exit 1
+            fi
+
+            echo "${TARGET_TAG}" > .last_deployed_tag
+            echo "Health check passed for ${TARGET_TAG}."
             docker image prune -f
 
   deploy-frontend:
     name: 6b. Deploy Frontend (S3 & CloudFront)
     needs: package
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -437,7 +482,7 @@ jobs:
   deploy-admin:
     name: 6c. Deploy Admin (S3 & CloudFront)
     needs: package
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
       contents: read

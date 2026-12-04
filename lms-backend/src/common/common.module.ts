@@ -8,8 +8,8 @@ import { ResponseInterceptor } from './interceptors/response.interceptor.js';
 @Module({
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
-    { provide: APP_INTERCEPTOR, useClass: HttpMetricsInterceptor },
     { provide: APP_INTERCEPTOR, useClass: AuditContextInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: HttpMetricsInterceptor },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
     {
       provide: APP_PIPE,
