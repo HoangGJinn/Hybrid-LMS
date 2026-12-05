@@ -70,3 +70,40 @@ export interface QuizAnswer {
   questionId: string;
   optionId: string;
 }
+
+/** One weak point of the topic, with the document pages to read again. */
+export interface FeedbackWeakPoint {
+  label: string;
+  detail: string;
+  segmentIds: string[];
+  pages: number[];
+}
+
+/** Gemini's feedback for one topic of a finished quiz. */
+export interface KcFeedback {
+  id: string;
+  quizInstanceId: string;
+  kcId: string;
+  summary: string | null;
+  strengths: string[];
+  weakPoints: FeedbackWeakPoint[];
+  suggestions: string[];
+  performanceLevel: string | null;
+  answeredCount: number;
+  correctCount: number;
+  createdAt: string;
+}
+
+/**
+ * READY: feedback is available. GENERATING: enough answers, Gemini is still working (poll again).
+ * INSUFFICIENT: not enough answered questions yet, ask the student to practise more.
+ */
+export type QuizFeedbackStatus = 'READY' | 'GENERATING' | 'INSUFFICIENT';
+
+export interface QuizFeedback {
+  status: QuizFeedbackStatus;
+  /** Answered questions needed (counted since the previous feedback) to get feedback. */
+  minAnswers: number;
+  answeredCount: number;
+  feedbacks: KcFeedback[];
+}

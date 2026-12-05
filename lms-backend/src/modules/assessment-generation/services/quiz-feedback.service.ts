@@ -4,7 +4,6 @@ import { Repository } from 'typeorm';
 import type { AuthenticatedUser } from '../../../common/types/authenticated-user.type.js';
 import { GeminiQueueService } from '../../../shared/gemini/gemini-queue.service.js';
 import { MasteryFacade } from '../../mastery/facades/mastery.facade.js';
-import type { KcFeedbackView } from '../../mastery/types/feedback.type.js';
 import { FEEDBACK_MAX_TOPICS_PER_FINISH, resolveFeedbackMinAnswers } from '../constants/quiz-feedback.constant.js';
 import { QuizInstance } from '../entities/quiz-instance.entity.js';
 import {
@@ -14,6 +13,7 @@ import {
   type AnsweredRow,
 } from '../utils/feedback-evidence.util.js';
 import { buildFeedbackPrompt } from '../utils/feedback-prompt.util.js';
+import type { QuizFeedbackResult } from '../types/quiz-feedback-result.type.js';
 
 interface AnsweredRowRecord extends AnsweredRow {
   readonly kcName: string;
@@ -29,7 +29,8 @@ const EPOCH = new Date(0);
 
 /**
  * Nhận xét sau quiz ôn tập. Số liệu và việc gom câu sai theo đoạn tài liệu do code làm (không tốn token); Gemini chỉ
- * đặt tên điểm yếu và viết gợi ý, chỉ được gọi khi một topic có đủ câu mới kể từ lần nhận xét trước. Kết quả lưu có
+ * đặt tên điểm yếu và viết gợi ý, chỉ được gọi khi một topic có đủ câu mới kể từ lần nhận xét trước (kể cả khi
+ * làm đúng hết). Chưa đủ câu thì không gọi Gemini và giao diện nhắc sinh viên làm thêm. Kết quả lưu có
  * cấu trúc để sinh lộ trình dùng cùng với BKT.
  */
 @Injectable()
@@ -43,11 +44,23 @@ export class QuizFeedbackService {
     @Optional() private readonly geminiQueue?: GeminiQueueService,
   ) {}
 
-  /** Nhận xét của các topic được kích hoạt bởi phiên này (rỗng nếu chưa đủ số câu mới hoặc chưa sinh xong). */
-  async getForQuiz(quizId: string, user: AuthenticatedUser): Promise<KcFeedbackView[]> {
+  /**
+   * Trạng thái nhận xét của phiên: đã có (READY), đủ câu và đang chờ Gemini (GENERATING) hoặc chưa đủ câu mới
+   * (INSUFFICIENT, kèm số câu hiện có để giao diện hiện tiến độ).
+   */
+  async getForQuiz(quizId: string, user: AuthenticatedUser): Promise<QuizFeedbackResult> {
     const quiz = await this.quizzes.findOne({ where: { id: quizId, studentId: user.id }, select: { id: true } });
     if (!quiz) throw new NotFoundException('Quiz not found');
-    return this.mastery.getFeedbackOfQuiz(user.id, quizId);
+    const minAnswers = resolveFeedbackMinAnswers();
+    const feedbacks = await this.mastery.getFeedbackOfQuiz(user.id, quizId);
+    if (feedbacks.length > 0) {
+      const answeredCount = Math.max(...feedbacks.map((feedback) => feedback.answeredCount));
+      return { status: 'READY', minAnswers, answeredCount, feedbacks };
+    }
+    const counts = await this.countNewAnswers(quizId, user.id);
+    const answeredCount = Math.max(0, ...counts.values());
+    const status = answeredCount >= minAnswers ? 'GENERATING' : 'INSUFFICIENT';
+    return { status, minAnswers, answeredCount, feedbacks: [] };
   }
 
   /**
@@ -66,7 +79,7 @@ export class QuizFeedbackService {
     }
   }
 
-  /** Topic của phiên có đủ câu mới và có ít nhất một câu sai; ưu tiên topic sai nhiều nhất. */
+  /** Topic của phiên có đủ câu mới (kể cả khi đúng hết); ưu tiên topic sai nhiều nhất. */
   private async pickCandidates(quizId: string, studentId: string): Promise<FeedbackCandidate[]> {
     const kcIds = await this.kcIdsOfQuiz(quizId);
     if (kcIds.length === 0) return [];
@@ -76,7 +89,7 @@ export class QuizFeedbackService {
     for (const kcId of kcIds) {
       const rows = await this.loadAnsweredRows(studentId, kcId, checkpoints.get(kcId) ?? EPOCH);
       const wrongCount = rows.filter((row) => !row.isCorrect).length;
-      if (rows.length >= minAnswers && wrongCount > 0) candidates.push({ kcId, rows, wrongCount });
+      if (rows.length >= minAnswers) candidates.push({ kcId, rows, wrongCount });
     }
     return candidates.sort((a, b) => b.wrongCount - a.wrongCount).slice(0, FEEDBACK_MAX_TOPICS_PER_FINISH);
   }
@@ -124,6 +137,27 @@ export class QuizFeedbackService {
     } finally {
       this.inFlight.delete(key);
     }
+  }
+
+  /** Số câu mới đã chọn đáp án (từ lần nhận xét trước) của từng topic trong phiên. */
+  private async countNewAnswers(quizId: string, studentId: string): Promise<Map<string, number>> {
+    const kcIds = await this.kcIdsOfQuiz(quizId);
+    if (kcIds.length === 0) return new Map();
+    const checkpoints = await this.mastery.getFeedbackCheckpoints(studentId, kcIds);
+    const entries = await Promise.all(
+      kcIds.map(async (kcId): Promise<[string, number]> => {
+        const [row] = await this.quizzes.manager.query<{ total: string }[]>(
+          `SELECT COUNT(*) AS "total"
+             FROM quiz_instance_answers a
+             JOIN quiz_instance_questions qi ON qi.id = a.question_id
+             JOIN questions q ON q.id = qi.question_id
+            WHERE a.student_id = $1 AND q.kc_id = $2 AND a.selected_option_id IS NOT NULL AND a.answered_at > $3`,
+          [studentId, kcId, checkpoints.get(kcId) ?? EPOCH],
+        );
+        return [kcId, Number(row?.total ?? 0)];
+      }),
+    );
+    return new Map(entries);
   }
 
   private async kcIdsOfQuiz(quizId: string): Promise<string[]> {

@@ -54,4 +54,14 @@ describe('quizService (mock mode)', () => {
     expect(finished.questions.slice(1).every((q) => q.isCorrect === false)).toBe(true);
     await expect(quizService.finish(quiz.id)).rejects.toThrow();
   });
+  it('asks the student to practise more until enough questions are answered', async () => {
+    const quiz = await startQuiz();
+    expect((await quizService.getFeedback(quiz.id)).status).toBe('INSUFFICIENT');
+    for (const q of quiz.questions.slice(0, 10)) {
+      await quizService.answer(quiz.id, { questionId: q.id, optionId: q.options[0].id });
+    }
+    const feedback = await quizService.getFeedback(quiz.id);
+    expect(feedback.status).toBe('READY');
+    expect(feedback.feedbacks).toHaveLength(1);
+  });
 });

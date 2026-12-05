@@ -54,4 +54,18 @@ describe('buildFeedbackPrompt', () => {
     expect(prompt).toContain('"mastery":null');
     expect(prompt).not.toContain('lần nhận xét đầu tiên');
   });
+  it('báo Gemini không có điểm yếu khi sinh viên làm đúng hết', () => {
+    const prompt = buildFeedbackPrompt({
+      topicName: 'Chương 3',
+      pMastery: 0.9,
+      level: null,
+      answeredCount: 10,
+      correctCount: 10,
+      trend: 'stable',
+      groups: [],
+      previousWeakPoints: [],
+    });
+    expect(prompt).toContain('không sai câu nào');
+    expect(prompt).not.toContain('1-4 điểm yếu');
+  });
 });

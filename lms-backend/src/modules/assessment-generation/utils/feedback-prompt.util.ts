@@ -49,11 +49,15 @@ export function buildFeedbackPrompt(input: FeedbackPromptInput): string {
     '',
     'Quy tắc:',
     '- Chỉ dựa vào dữ liệu trên, không bịa thêm nội dung chương hay câu hỏi.',
-    '- weaknesses: 1-4 điểm yếu cụ thể (không chỉ nói "yếu chương này"); mỗi điểm phải có refs là mã nhóm bằng chứng (g1, g2, ...) làm căn cứ, một điểm có thể gộp nhiều nhóm cùng nguyên nhân.',
+    input.groups.length > 0
+      ? '- weaknesses: 1-4 điểm yếu cụ thể (không chỉ nói "yếu chương này"); mỗi điểm phải có refs là mã nhóm bằng chứng (g1, g2, ...) làm căn cứ, một điểm có thể gộp nhiều nhóm cùng nguyên nhân.'
+      : '- Sinh viên không sai câu nào: weaknesses là mảng rỗng, hãy ghi nhận kết quả tốt và gợi ý cách nâng cao hơn.',
     '- Nếu một điểm yếu của lần trước không còn xuất hiện trong dữ liệu, nêu là đã cải thiện trong overallComment hoặc strengths.',
     '- strengths: chỉ nêu khi có căn cứ (tỷ lệ đúng cao, xu hướng cải thiện); có thể để mảng rỗng.',
     '- suggestions: 1-5 hành động cụ thể cho lần ôn sau, nhắc tên mục hoặc số trang nếu dữ liệu có.',
     '- performanceLevel: WEAK (accuracy < 0.4), AVERAGE (0.4 đến < 0.65), GOOD (0.65 đến < 0.85), EXCELLENT (>= 0.85); có thể lệch một bậc nếu trend rất rõ.',
+    '- Không nhắc tổng số câu đã làm, số câu đúng/sai hay tỷ lệ phần trăm trong nhận xét; nói về mức độ nắm kiến thức thay vì con số.',
+    '- Không tự nhận là AI hay nhắc tên mô hình; xưng hô trực tiếp với sinh viên.',
     '- Viết tiếng Việt, giọng khích lệ, ngắn gọn.',
   ].join('\n');
 }

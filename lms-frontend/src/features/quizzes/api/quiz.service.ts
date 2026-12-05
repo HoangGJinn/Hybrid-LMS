@@ -4,6 +4,7 @@ import { get, post } from '@core/api/http';
 import type {
   PracticeInfo,
   QuizAnswer,
+  QuizFeedback,
   QuizQuestion,
   QuizSession,
   StartQuizRequest,
@@ -118,6 +119,37 @@ const mockPracticeInfo = (): PracticeInfo => {
   };
 };
 
+const MOCK_MIN_ANSWERS = 10;
+
+/** Mock feedback: enough answered questions gives a sample feedback, otherwise the "practise more" state. */
+const mockFeedback = (id: string): QuizFeedback => {
+  const answeredCount = mockAnswers.get(id)?.size ?? 0;
+  if (answeredCount < MOCK_MIN_ANSWERS) {
+    return { status: 'INSUFFICIENT', minAnswers: MOCK_MIN_ANSWERS, answeredCount, feedbacks: [] };
+  }
+  const correctCount = view(mockSessions.get(id)!).correctCount;
+  return {
+    status: 'READY',
+    minAnswers: MOCK_MIN_ANSWERS,
+    answeredCount,
+    feedbacks: [
+      {
+        id: `${id}-feedback`,
+        quizInstanceId: id,
+        kcId: 'mock-kc',
+        summary: 'Bạn nắm khá tốt nội dung chương này, cần củng cố thêm một vài phần.',
+        strengths: ['Trả lời đúng phần lớn các câu cơ bản'],
+        weakPoints: [{ label: 'Phân biệt các khái niệm gần nhau', detail: 'Còn nhầm giữa một số khái niệm.', segmentIds: [], pages: [] }],
+        suggestions: ['Đọc lại các phần có câu sai rồi làm thêm một bài ôn tập.'],
+        performanceLevel: 'GOOD',
+        answeredCount,
+        correctCount,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+  };
+};
+
 export const quizService = {
   /** Questions available for one document and the student's recent attempts. */
   getPracticeInfo: (classId: string, documentId: string): Promise<PracticeInfo> =>
@@ -146,6 +178,10 @@ export const quizService = {
     const stored = mockSessions.get(id);
     return delay(stored && view(stored));
   },
+
+  /** Gemini's feedback of a finished quiz, or why there is none yet (still generating / not enough answers). */
+  getFeedback: (id: string): Promise<QuizFeedback> =>
+    USE_MOCK ? delay(mockFeedback(id)) : get(`${BASE}/${id}/feedback`),
 
   /** Answers one question; the server grades it right away and returns it with the correct answer and explanation. */
   answer: (id: string, answer: QuizAnswer): Promise<QuizQuestion> =>

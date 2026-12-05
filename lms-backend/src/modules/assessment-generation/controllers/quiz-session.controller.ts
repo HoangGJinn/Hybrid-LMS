@@ -9,7 +9,7 @@ import {
   StartQuizSessionDto,
   StartReviewSessionDto,
 } from '../dto/quiz-session.dto.js';
-import type { KcFeedbackView } from '../../mastery/types/feedback.type.js';
+import type { QuizFeedbackResult } from '../types/quiz-feedback-result.type.js';
 import { QuizFeedbackService } from '../services/quiz-feedback.service.js';
 import { QuizSessionService } from '../services/quiz-session.service.js';
 import type { PracticeInfoView, QuizSessionQuestionView, QuizSessionView } from '../types/quiz-session-views.type.js';
@@ -51,12 +51,12 @@ export class QuizSessionController {
   }
 
   /**
-   * Nhận xét của Gemini do phiên này kích hoạt. Chỉ có khi topic đủ số câu mới kể từ lần nhận xét trước và Gemini đã
-   * xử lý xong, nên có thể rỗng; giao diện nên gọi lại sau vài giây khi vừa nộp bài.
+   * Nhận xét của Gemini cho phiên này. `status` cho biết đã có (READY), đang sinh (GENERATING: gọi lại sau vài giây)
+   * hay chưa đủ số câu để nhận xét (INSUFFICIENT: nhắc sinh viên làm thêm).
    */
   @Get(':quizId/feedback')
   @Auth(Role.STUDENT)
-  getFeedback(@Param('quizId', ParseUUIDPipe) quizId: string, @CurrentUser() user: AuthenticatedUser): Promise<KcFeedbackView[]> {
+  getFeedback(@Param('quizId', ParseUUIDPipe) quizId: string, @CurrentUser() user: AuthenticatedUser): Promise<QuizFeedbackResult> {
     return this.feedback.getForQuiz(quizId, user);
   }
 

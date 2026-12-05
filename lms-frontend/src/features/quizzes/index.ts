@@ -5,7 +5,9 @@ export { useStartQuiz } from './hooks/useStartQuiz';
 export { quizKeys } from './api/queryKeys';
 export type {
   PracticeInfo,
+  KcFeedback,
   QuizAnswer,
+  QuizFeedback,
   QuizOption,
   QuizQuestion,
   QuizSession,

@@ -6,6 +6,7 @@ import { PageHeader } from '@shared/components/PageHeader';
 import { StatusBadge } from '@shared/components/ui/badge';
 import { Button } from '@shared/components/ui/button';
 import { toAsyncState } from '@shared/utils/async-state';
+import { QuizFeedbackPanel } from '../components/QuizFeedbackPanel';
 import { QuizNavigator } from '../components/QuizNavigator';
 import { QuizPagination } from '../components/QuizPagination';
 import { QuizQuestionCard } from '../components/QuizQuestionCard';
@@ -81,6 +82,11 @@ const QuizRunner = ({
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0">
+          {finished && (
+            <div className="mb-4">
+              <QuizFeedbackPanel quizId={quiz.id} />
+            </div>
+          )}
           <ol className="m-0 space-y-4 p-0">
             {visible.map((q, i) => (
               <QuizQuestionCard
