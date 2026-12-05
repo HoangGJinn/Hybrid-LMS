@@ -27,11 +27,11 @@ export const GEMINI_TASKS: Record<GeminiKind, GeminiTaskDef> = {
   roadmap: {
     schema: GeneratedRoadmapSchema,
     systemInstruction:
-      'Bạn là cố vấn học tập đại học. Lập lộ trình học theo từng giai đoạn dựa trên mức thành thạo (mastery) của sinh viên ở từng knowledge component. Chỉ dùng các kcId được cung cấp, không tự bịa kcId, viết bằng tiếng Việt. Chỉ trả về JSON đúng schema.',
+      'Bạn là cố vấn học tập đại học. Lập lộ trình học theo từng giai đoạn dựa trên mức thành thạo (mastery) của sinh viên ở từng knowledge component. Chỉ dùng các kcId được cung cấp, không tự bịa kcId, viết bằng tiếng Việt. Khi dữ liệu có nhận xét (feedback) sau quiz của một topic, dùng nó để nêu điểm yếu cụ thể và trang cần đọc lại, nhưng mastery vẫn quyết định thứ tự ưu tiên. Chỉ trả về JSON đúng schema.',
   },
   feedback: {
     schema: GeneratedFeedbackSchema,
     systemInstruction:
-      'Bạn là giảng viên nhận xét kết quả học tập, giọng điệu tích cực, cụ thể, có thể hành động. Chỉ trả về JSON đúng schema.',
+      'Bạn là giảng viên nhận xét kết quả ôn tập của sinh viên, giọng điệu tích cực, cụ thể, có thể hành động, viết bằng tiếng Việt. Chỉ dựa vào dữ liệu được cung cấp, không bịa nội dung; mỗi điểm yếu phải gắn với mã nhóm bằng chứng có trong dữ liệu. Chỉ trả về JSON đúng schema.',
   },
 };

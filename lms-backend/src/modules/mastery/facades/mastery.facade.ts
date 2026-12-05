@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, type EntityManager } from 'typeorm';
 import { BKT_PARAMS, MIN_CONFIDENT_ATTEMPTS } from '../constants/bkt.constant.js';
+import { StudentAiFeedback } from '../entities/student-ai-feedback.entity.js';
 import { StudentKcMasteryHistory } from '../entities/student-kc-mastery-history.entity.js';
 import { StudentKcMastery } from '../entities/student-kc-mastery.entity.js';
+import { toKcFeedbackView, type KcFeedbackView, type SaveFeedbackInput } from '../types/feedback.type.js';
 import { updateKnowledge } from '../utils/bkt.util.js';
 import { masteryLevelOf, type MasteryLevelKey } from '../utils/mastery-level.util.js';
 
@@ -36,7 +38,10 @@ export interface KcMasteryPoint {
 /** Cổng để module khác cập nhật và đọc mastery của sinh viên. */
 @Injectable()
 export class MasteryFacade {
-  constructor(@InjectRepository(StudentKcMastery) private readonly mastery: Repository<StudentKcMastery>) {}
+  constructor(
+    @InjectRepository(StudentKcMastery) private readonly mastery: Repository<StudentKcMastery>,
+    @InjectRepository(StudentAiFeedback) private readonly feedbacks: Repository<StudentAiFeedback>,
+  ) {}
 
   /**
    * Cập nhật p_know của (sinh viên, KC) bằng BKT cơ bản và ghi lịch sử trước/sau.
@@ -106,5 +111,52 @@ export class MasteryFacade {
           },
         ]),
     );
+  }
+  /** Lưu một đợt nhận xét sau quiz của (sinh viên, topic). */
+  async saveFeedback(input: SaveFeedbackInput): Promise<void> {
+    const segmentIds = [...new Set(input.weakPoints.flatMap((point) => point.segmentIds))];
+    await this.feedbacks.insert({
+      studentId: input.studentId,
+      quizInstanceId: input.quizInstanceId,
+      kcId: input.kcId,
+      summary: input.summary,
+      strengths: input.strengths.join('\n'),
+      weaknesses: input.weakPoints.map((point) => point.label).join('\n'),
+      weakPoints: [...input.weakPoints],
+      suggestions: [...input.suggestions],
+      performanceLevel: input.performanceLevel,
+      answeredCount: input.answeredCount,
+      correctCount: input.correctCount,
+      recommendedSegmentIds: segmentIds,
+    });
+  }
+
+  /** Thời điểm nhận xét gần nhất của sinh viên theo từng topic; câu trả lời sau mốc này là "câu mới" cần nhận xét. */
+  async getFeedbackCheckpoints(studentId: string, kcIds: readonly string[]): Promise<Map<string, Date>> {
+    const latest = await this.getLatestFeedbackByKc(studentId, kcIds);
+    return new Map([...latest].map(([kcId, view]) => [kcId, view.createdAt]));
+  }
+
+  /** Nhận xét mới nhất của sinh viên theo từng topic; topic chưa có nhận xét thì không có trong kết quả. */
+  async getLatestFeedbackByKc(studentId: string, kcIds: readonly string[]): Promise<Map<string, KcFeedbackView>> {
+    if (kcIds.length === 0) return new Map();
+    const rows = await this.feedbacks
+      .createQueryBuilder('f')
+      .distinctOn(['f.kcId'])
+      .where('f.studentId = :studentId', { studentId })
+      .andWhere('f.kcId IN (:...kcIds)', { kcIds: [...kcIds] })
+      .orderBy('f.kcId')
+      .addOrderBy('f.createdAt', 'DESC')
+      .getMany();
+    return new Map(rows.map((row) => [row.kcId, toKcFeedbackView(row)]));
+  }
+
+  /** Các nhận xét do một phiên quiz kích hoạt (rỗng nếu phiên chưa đủ số câu mới). */
+  async getFeedbackOfQuiz(studentId: string, quizInstanceId: string): Promise<KcFeedbackView[]> {
+    const rows = await this.feedbacks.find({
+      where: { studentId, quizInstanceId },
+      order: { createdAt: 'ASC' },
+    });
+    return rows.map(toKcFeedbackView);
   }
 }

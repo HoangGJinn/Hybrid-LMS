@@ -19,6 +19,7 @@ import { QuestionImportBatch } from './entities/question-import-batch.entity.js'
 import { QuestionExcelService } from './services/question-excel.service.js';
 import { QuestionGenerationService } from './services/question-generation.service.js';
 import { QuestionReviewService } from './services/question-review.service.js';
+import { QuizFeedbackService } from './services/quiz-feedback.service.js';
 import { QuizSessionService } from './services/quiz-session.service.js';
 
 @Module({
@@ -45,6 +46,7 @@ import { QuizSessionService } from './services/quiz-session.service.js';
     QuestionReviewService,
     QuestionExcelService,
     QuizSessionService,
+    QuizFeedbackService,
     QuestionBankFacade,
   ],
   exports: [QuestionBankFacade],

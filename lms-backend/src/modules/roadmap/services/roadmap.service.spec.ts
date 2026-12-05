@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { SubjectTopicView } from '../../document/types/subject-topic.type.js';
 import type { KcMasteryPoint } from '../../mastery/facades/mastery.facade.js';
+import type { KcFeedbackView } from '../../mastery/types/feedback.type.js';
 import { RoadmapService } from './roadmap.service.js';
 
 const STUDENT = 'student-1';
@@ -23,7 +24,27 @@ const point = (pMastery: number): KcMasteryPoint => ({
   confident: true,
 });
 
-function build(opts: { topics: SubjectTopicView[]; bank: Record<string, number>; mastery?: Record<string, number> }) {
+const feedbackFor = (kcId: string): KcFeedbackView => ({
+  id: `fb-${kcId}`,
+  quizInstanceId: 'quiz-1',
+  kcId,
+  summary: 'Tổng quan',
+  strengths: [],
+  weakPoints: [{ label: 'Nhầm FIFO và LIFO', detail: 'Hay chọn sai.', segmentIds: ['seg-1'], pages: [12] }],
+  suggestions: [],
+  performanceLevel: 'WEAK',
+  answeredCount: 10,
+  correctCount: 4,
+  segmentIds: ['seg-1'],
+  createdAt: new Date(),
+});
+
+function build(opts: {
+  topics: SubjectTopicView[];
+  bank: Record<string, number>;
+  mastery?: Record<string, number>;
+  feedback?: string[];
+}) {
   const run = vi.fn().mockRejectedValue(new Error('stop after prompt'));
   const getTopSegmentIds = vi.fn().mockResolvedValue(new Map());
   const service = new RoadmapService(
@@ -40,12 +61,33 @@ function build(opts: { topics: SubjectTopicView[]; bank: Record<string, number>;
       getMasteryByKc: vi
         .fn()
         .mockResolvedValue(new Map(Object.entries(opts.mastery ?? {}).map(([k, p]) => [k, point(p)]))),
+      getLatestFeedbackByKc: vi
+        .fn()
+        .mockResolvedValue(new Map((opts.feedback ?? []).map((kcId) => [kcId, feedbackFor(kcId)]))),
     } as never,
     { countApprovedByKc: vi.fn().mockResolvedValue(new Map(Object.entries(opts.bank))) } as never,
     { run } as never,
   );
   return { service, run };
 }
+
+describe('RoadmapService.generate – nhận xét sau quiz', () => {
+  it('đưa nhận xét sau quiz của topic vào prompt cùng với BKT', async () => {
+    const { service, run } = build({
+      topics: [topic('with-feedback'), topic('plain')],
+      bank: { 'with-feedback': 7, plain: 7 },
+      mastery: { 'with-feedback': 0.3, plain: 0.3 },
+      feedback: ['with-feedback'],
+    });
+
+    await expect(service.generate(STUDENT, SUBJECT)).rejects.toThrow();
+
+    const prompt = run.mock.calls[0][1] as string;
+    expect(prompt).toContain('Nhầm FIFO và LIFO');
+    expect(prompt).toContain('"pages":[12]');
+    expect(prompt.match(/Nhầm FIFO và LIFO/g)).toHaveLength(1);
+  });
+});
 
 describe('RoadmapService.generate – chỉ lập lộ trình cho topic đã có ngân hàng câu hỏi', () => {
   it('chỉ gửi cho LLM những topic có câu hỏi đã duyệt', async () => {

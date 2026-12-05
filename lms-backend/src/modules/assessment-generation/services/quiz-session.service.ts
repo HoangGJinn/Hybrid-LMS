@@ -26,6 +26,7 @@ import {
   type PriorOutcome,
 } from '../utils/question-selection.util.js';
 import { scoreOutOfScale } from '../utils/quiz-session.util.js';
+import { QuizFeedbackService } from './quiz-feedback.service.js';
 import { QuizSessionView, type PracticeInfoView, type QuizSessionQuestionView } from '../types/quiz-session-views.type.js';
 
 const OPEN_STATUSES = [QuizInstanceStatus.CREATED, QuizInstanceStatus.IN_PROGRESS];
@@ -48,6 +49,7 @@ export class QuizSessionService {
     @InjectRepository(QuizInstance) private readonly quizzes: Repository<QuizInstance>,
     private readonly documents: DocumentFacade,
     private readonly mastery: MasteryFacade,
+    private readonly feedback: QuizFeedbackService,
   ) {}
 
   /** Số câu có thể làm của tài liệu và các lần làm gần đây, để trang tài liệu quyết định hiện nút thế nào. */
@@ -214,6 +216,8 @@ export class QuizSessionService {
       const correct = answers.filter((a) => a.isCorrect).length;
       await manager.update(QuizInstance, { id: quiz.id }, { score: scoreOutOfScale(correct, total) });
     });
+    // Nhận xét chạy nền sau khi bài đã chốt: sinh viên xem kết quả ngay, nhận xét tới sau (lấy qua GET :quizId/feedback).
+    void this.feedback.generateAfterFinish(quizId, user.id);
     return this.findOne(quizId, user);
   }
 

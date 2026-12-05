@@ -10,6 +10,29 @@ export interface RoadmapPromptInput {
 }
 
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
+const MS_PER_DAY = 86_400_000;
+const MAX_DETAIL_CHARS = 200;
+
+const clip = (text: string, max = MAX_DETAIL_CHARS): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+/** Nhận xét sau quiz rút gọn cho prompt; daysAgo cho Gemini biết nhận xét còn mới hay đã cũ. */
+function feedbackOf(topic: RoadmapTopic, today: string) {
+  const feedback = topic.feedback;
+  if (!feedback) return undefined;
+  const ageMs = Date.parse(today) - feedback.createdAt.getTime();
+  return {
+    daysAgo: Number.isFinite(ageMs) ? Math.max(0, Math.floor(ageMs / MS_PER_DAY)) : undefined,
+    performanceLevel: feedback.performanceLevel ?? undefined,
+    answered: feedback.answeredCount,
+    accuracy: feedback.answeredCount === 0 ? undefined : round3(feedback.correctCount / feedback.answeredCount),
+    strengths: feedback.strengths.slice(0, 3).map((text) => clip(text)),
+    weakPoints: feedback.weakPoints.map((point) => ({
+      label: clip(point.label, 100),
+      detail: clip(point.detail),
+      pages: point.pages.length > 0 ? point.pages : undefined,
+    })),
+  };
+}
 
 /** Prompt chỉ chứa tên topic và số liệu mastery, không có thông tin định danh sinh viên. */
 export function buildRoadmapPrompt(input: RoadmapPromptInput): string {
@@ -24,11 +47,13 @@ export function buildRoadmapPrompt(input: RoadmapPromptInput): string {
     confident: t.confident,
     questionCount: t.questionCount,
     prerequisiteKcIds: t.prerequisiteKcIds.filter((id) => known.has(id)),
+    feedback: feedbackOf(t, input.today),
   }));
+  const hasFeedback = input.topics.some((t) => t.feedback !== undefined);
   return [
     `Hôm nay là ${input.today}. Hãy lập lộ trình học cho một sinh viên môn "${input.subjectName}" (${input.subjectCode}) trong ${input.horizonDays} ngày tới.`,
     '',
-    'Dữ liệu từng knowledge component (mastery = xác suất thành thạo 0..1 theo BKT, null = chưa làm bài nào; confident=false nghĩa là mới làm ít câu nên số liệu chưa chắc chắn; questionCount = số câu hỏi đã duyệt có sẵn để luyện):',
+    'Dữ liệu từng knowledge component (mastery = xác suất thành thạo 0..1 theo BKT, null = chưa làm bài nào; confident=false nghĩa là mới làm ít câu nên số liệu chưa chắc chắn; questionCount = số câu hỏi đã duyệt có sẵn để luyện; feedback = nhận xét sau lần ôn tập gần nhất của topic, chỉ có khi sinh viên đã được nhận xét):',
     JSON.stringify(data),
     '',
     'Quy tắc:',
@@ -45,5 +70,11 @@ export function buildRoadmapPrompt(input: RoadmapPromptInput): string {
     '- reason: 1-2 câu tiếng Việt, nêu rõ mức thành thạo bằng phần trăm (ví dụ "Thành thạo 32%") hoặc "chưa làm bài nào".',
     '- activities: 2-4 hoạt động học cụ thể, ngắn gọn.',
     '- summary: 2-3 câu tiếng Việt tổng quan điểm mạnh, điểm yếu và hướng ưu tiên.',
+    ...(hasFeedback
+      ? [
+          '- feedback (nếu có): mastery vẫn là căn cứ chính để xếp ưu tiên và chọn action; feedback dùng để làm reason và activities cụ thể hơn. daysAgo là số ngày kể từ lúc nhận xét, càng cũ thì càng chỉ mang tính tham khảo.',
+          '- Với topic có feedback.weakPoints: reason nêu điểm yếu cụ thể (không chỉ phần trăm); activities có hoạt động đọc lại đúng trang trong pages (nếu có) và luyện đúng điểm yếu đó; tuyệt đối không bịa trang hay điểm yếu ngoài dữ liệu.',
+        ]
+      : []),
   ].join('\n');
 }

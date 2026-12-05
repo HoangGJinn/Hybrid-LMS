@@ -26,7 +26,7 @@ import { DEFAULT_HORIZON_DAYS, type RoadmapTopic } from '../types/roadmap-topic.
 import type { SubjectRoadmapView } from '../types/roadmap-views.type.js';
 import { normalizeRoadmap, type RoadmapDraft } from '../utils/roadmap-normalize.util.js';
 import { buildRoadmapPrompt } from '../utils/roadmap-prompt.util.js';
-import { pickRoadmapTopics, toRoadmapTopic } from '../utils/roadmap-topic.util.js';
+import { pickRoadmapTopics, preferFeedbackSegments, toRoadmapTopic } from '../utils/roadmap-topic.util.js';
 import { dateOnly, toRoadmapView } from '../utils/roadmap-view.util.js';
 
 /** Chống bấm liên tục: mỗi (sinh viên, môn) chỉ được sinh lại sau khoảng này. */
@@ -104,7 +104,8 @@ export class RoadmapService {
         }),
       );
       const draft = normalizeRoadmap(generated, topics, today, horizonDays);
-      const segments = await this.documents.getTopSegmentIds(draft.items.map((i) => i.kcId));
+      const defaultSegments = await this.documents.getTopSegmentIds(draft.items.map((i) => i.kcId));
+      const segments = preferFeedbackSegments(defaultSegments, topics);
       await this.persist(studentId, subject, allTopics, draft, segments);
     } finally {
       this.inFlight.delete(key);
@@ -140,11 +141,12 @@ export class RoadmapService {
   private async loadTopics(studentId: string, subjectId: string): Promise<RoadmapTopic[]> {
     const topics = await this.documents.getSubjectTopics([subjectId]);
     const kcIds = topics.map((t) => t.kcId);
-    const [mastery, bank] = await Promise.all([
+    const [mastery, bank, feedback] = await Promise.all([
       this.mastery.getMasteryByKc(studentId, kcIds),
       this.questionBank.countApprovedByKc(kcIds),
+      this.mastery.getLatestFeedbackByKc(studentId, kcIds),
     ]);
-    return topics.map((t) => toRoadmapTopic(t, mastery.get(t.kcId), bank.get(t.kcId) ?? 0));
+    return topics.map((t) => toRoadmapTopic(t, mastery.get(t.kcId), bank.get(t.kcId) ?? 0, feedback.get(t.kcId)));
   }
 
   private async assertNotTooSoon(studentId: string, subjectId: string): Promise<void> {
