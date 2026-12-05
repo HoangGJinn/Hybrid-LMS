@@ -5,11 +5,13 @@ import {
   NotFoundException,
   Optional,
   ServiceUnavailableException,
+  type BeforeApplicationShutdown,
+  type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PDFDocument } from 'pdf-lib';
-import { DataSource, MoreThan, Repository, type EntityManager } from 'typeorm';
+import { DataSource, In, LessThan, MoreThan, Repository, type EntityManager } from 'typeorm';
 import { Role } from '../../../common/enums/role.enum.js';
 import type { AuthenticatedUser } from '../../../common/types/authenticated-user.type.js';
 import { FileFacade } from '../../../shared/file/facades/file.facade.js';
@@ -37,6 +39,10 @@ const PDF_MIME = 'application/pdf';
 /** Job chạy nền trong tiến trình; quá thời gian này coi như đã chết (vd. server khởi động lại). */
 const STALE_JOB_MS = 15 * 60 * 1000;
 const MAX_ERROR_LENGTH = 500;
+const ACTIVE_STATUSES = [GenerationJobStatus.PENDING, GenerationJobStatus.PROCESSING];
+const INTERRUPTED_MESSAGE =
+  'Tiến trình sinh câu hỏi bị gián đoạn do server dừng hoặc khởi động lại. Vui lòng thử lại.';
+const STALE_MESSAGE = 'Job quá thời gian xử lý (server có thể đã dừng giữa chừng). Vui lòng thử lại.';
 
 interface Outcome {
   readonly created: number;
@@ -49,8 +55,10 @@ interface Outcome {
  * Câu hỏi chỉ vào ngân hàng (APPROVED) sau khi giảng viên duyệt ở QuestionReviewService.
  */
 @Injectable()
-export class QuestionGenerationService {
+export class QuestionGenerationService implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private readonly logger = new Logger(QuestionGenerationService.name);
+  /** Các job đang chạy trong tiến trình này; dùng để đánh dấu FAILED khi server tắt có kiểm soát. */
+  private readonly running = new Set<string>();
 
   constructor(
     @InjectRepository(GenerationJob) private readonly jobs: Repository<GenerationJob>,
@@ -61,6 +69,30 @@ export class QuestionGenerationService {
     @Optional() private readonly gemini?: GeminiService,
     @Optional() private readonly geminiQueue?: GeminiQueueService,
   ) {}
+
+  /**
+   * Job chạy nền trong tiến trình nên mọi job PENDING/PROCESSING còn sót lại lúc khởi động
+   * đều là của tiến trình cũ đã chết (crash, kill, deploy) => đánh dấu FAILED để không kẹt mãi.
+   */
+  async onApplicationBootstrap(): Promise<void> {
+    try {
+      const affected = await this.failActiveJobs(INTERRUPTED_MESSAGE);
+      if (affected > 0) this.logger.warn(`Đã đánh dấu FAILED ${affected} job sinh câu hỏi bị bỏ dở từ lần chạy trước`);
+    } catch (err) {
+      this.logger.error(`Không dọn được job bị bỏ dở: ${(err as Error).message}`);
+    }
+  }
+
+  /** Server tắt có kiểm soát (SIGTERM/SIGINT): báo FAILED cho các job đang chạy khi DB còn mở. */
+  async beforeApplicationShutdown(): Promise<void> {
+    const ids = [...this.running];
+    if (ids.length === 0) return;
+    try {
+      await this.failActiveJobs(INTERRUPTED_MESSAGE, { ids });
+    } catch (err) {
+      this.logger.error(`Không cập nhật được job khi tắt server: ${(err as Error).message}`);
+    }
+  }
 
   /** Tạo job rồi chạy nền; trả về ngay để giao diện hỏi lại trạng thái bằng GET /jobs/:id. */
   async start(dto: StartGenerationDto, user: AuthenticatedUser): Promise<GenerationJobView> {
@@ -84,17 +116,21 @@ export class QuestionGenerationService {
         status: GenerationJobStatus.PENDING,
       }),
     );
-    void this.run(job, source, dto, user.id);
+    void this.run(job, source, dto, user.id).catch((err: Error) =>
+      this.logger.error(`Job ${job.id} lỗi ngoài dự kiến: ${err.message}`),
+    );
     return GenerationJobView.from(job);
   }
 
   async findOne(jobId: string, user: AuthenticatedUser): Promise<GenerationJobView> {
+    await this.failStaleJobs();
     const job = await this.jobs.findOne({ where: { id: jobId, method: GENERATE_QUIZ_METHOD } });
     if (!job || !this.canSee(job, user)) throw new NotFoundException('Generation job not found');
     return GenerationJobView.from(job);
   }
 
   async findByClass(classId: string, user: AuthenticatedUser): Promise<GenerationJobView[]> {
+    await this.failStaleJobs();
     const query = this.jobs
       .createQueryBuilder('job')
       .where('job.method = :method', { method: GENERATE_QUIZ_METHOD })
@@ -111,16 +147,46 @@ export class QuestionGenerationService {
   }
 
   private async assertNoActiveJob(documentId: string): Promise<void> {
+    await this.failStaleJobs();
     const active = await this.jobs
       .createQueryBuilder('job')
       .where('job.method = :method', { method: GENERATE_QUIZ_METHOD })
       .andWhere('job.status IN (:...statuses)', {
-        statuses: [GenerationJobStatus.PENDING, GenerationJobStatus.PROCESSING],
+        statuses: ACTIVE_STATUSES,
       })
       .andWhere("job.payload ->> 'documentId' = :documentId", { documentId })
       .andWhere({ createdAt: MoreThan(new Date(Date.now() - STALE_JOB_MS)) })
       .getCount();
     if (active > 0) throw new ConflictException('Tài liệu này đang được sinh câu hỏi, vui lòng chờ xong');
+  }
+
+  /** Đánh dấu FAILED các job còn PENDING/PROCESSING (tuỳ chọn: chỉ một số id hoặc chỉ job tạo trước mốc `createdBefore`). */
+  private async failActiveJobs(
+    error: string,
+    filter: { ids?: string[]; createdBefore?: Date } = {},
+  ): Promise<number> {
+    const result = await this.jobs.update(
+      {
+        method: GENERATE_QUIZ_METHOD,
+        status: In(ACTIVE_STATUSES),
+        ...(filter.ids ? { id: In(filter.ids) } : {}),
+        ...(filter.createdBefore ? { createdAt: LessThan(filter.createdBefore) } : {}),
+      },
+      { status: GenerationJobStatus.FAILED, error, needsAttention: true, finishedAt: new Date() },
+    );
+    return result.affected ?? 0;
+  }
+
+  /** Dự phòng khi tiến trình chết mà không kịp dọn: job quá STALE_JOB_MS vẫn đang xử lý thì coi như thất bại. */
+  private async failStaleJobs(): Promise<void> {
+    try {
+      const affected = await this.failActiveJobs(STALE_MESSAGE, {
+        createdBefore: new Date(Date.now() - STALE_JOB_MS),
+      });
+      if (affected > 0) this.logger.warn(`Đã đánh dấu FAILED ${affected} job sinh câu hỏi quá hạn`);
+    } catch (err) {
+      this.logger.error(`Không dọn được job quá hạn: ${(err as Error).message}`);
+    }
   }
 
   private async run(
@@ -129,8 +195,14 @@ export class QuestionGenerationService {
     dto: StartGenerationDto,
     userId: string,
   ): Promise<void> {
+    this.running.add(job.id);
     try {
-      await this.jobs.update(job.id, { status: GenerationJobStatus.PROCESSING });
+      // Chỉ chuyển PENDING -> PROCESSING; nếu job đã bị đánh dấu FAILED (quá hạn/gián đoạn) thì không chạy nữa.
+      const claimed = await this.jobs.update(
+        { id: job.id, status: GenerationJobStatus.PENDING },
+        { status: GenerationJobStatus.PROCESSING },
+      );
+      if (!claimed.affected) return;
       const { buffer, pageCount } = await this.readPdf(source.fileId);
       const file = await this.gemini!.uploadFile(buffer, PDF_MIME, source.title);
       const plan = buildGenerationPlan(dto.numQuestions, dto.types, dto.difficulties);
@@ -151,12 +223,17 @@ export class QuestionGenerationService {
     } catch (err) {
       const message = ((err as Error).message ?? 'Lỗi không xác định').slice(0, MAX_ERROR_LENGTH);
       this.logger.error(`Job ${job.id} thất bại: ${message}`);
-      await this.jobs.update(job.id, {
-        status: GenerationJobStatus.FAILED,
-        error: message,
-        needsAttention: true,
-        finishedAt: new Date(),
-      });
+      try {
+        // Không ghi đè nếu job đã được đánh dấu xong (vd. FAILED do server tắt).
+        await this.jobs.update(
+          { id: job.id, status: In(ACTIVE_STATUSES) },
+          { status: GenerationJobStatus.FAILED, error: message, needsAttention: true, finishedAt: new Date() },
+        );
+      } catch (updateErr) {
+        this.logger.error(`Không ghi được trạng thái FAILED cho job ${job.id}: ${(updateErr as Error).message}`);
+      }
+    } finally {
+      this.running.delete(job.id);
     }
   }
 

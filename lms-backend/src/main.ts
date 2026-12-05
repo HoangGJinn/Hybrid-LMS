@@ -13,6 +13,9 @@ const bootstrap = async (): Promise<void> => {
   // The default JSON limit (100kb) is too small for an exam with many typed questions.
   app.useBodyParser('json', { limit: '1mb' });
 
+  // Gọi hook shutdown (SIGTERM/SIGINT) để các job nền kịp đánh dấu trạng thái trước khi tắt.
+  app.enableShutdownHooks();
+
   // Use custom Winston logger
   app.useLogger(app.get(LoggerService));
 
