@@ -27,7 +27,7 @@ export const GEMINI_TASKS: Record<GeminiKind, GeminiTaskDef> = {
   roadmap: {
     schema: GeneratedRoadmapSchema,
     systemInstruction:
-      'Bạn là cố vấn học tập. Lập lộ trình ôn tập chỉ dựa trên các kcId được cung cấp, không tự bịa kcId. Chỉ trả về JSON đúng schema.',
+      'Bạn là cố vấn học tập đại học. Lập lộ trình học theo từng giai đoạn dựa trên mức thành thạo (mastery) của sinh viên ở từng knowledge component. Chỉ dùng các kcId được cung cấp, không tự bịa kcId, viết bằng tiếng Việt. Chỉ trả về JSON đúng schema.',
   },
   feedback: {
     schema: GeneratedFeedbackSchema,

@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { FileModule } from '../../shared/file/file.module.js';
 import { DocumentModule } from '../document/document.module.js';
 import { MasteryModule } from '../mastery/mastery.module.js';
+import { QuestionBankFacade } from './facades/question-bank.facade.js';
 import { QuestionGenerationController } from './controllers/question-generation.controller.js';
 import { QuizSessionController } from './controllers/quiz-session.controller.js';
 import { GenerationJob } from './entities/generation-job.entity.js';
@@ -39,7 +40,13 @@ import { QuizSessionService } from './services/quiz-session.service.js';
     MasteryModule,
   ],
   controllers: [QuestionGenerationController, QuizSessionController],
-  providers: [QuestionGenerationService, QuestionReviewService, QuestionExcelService, QuizSessionService],
-  exports: [],
+  providers: [
+    QuestionGenerationService,
+    QuestionReviewService,
+    QuestionExcelService,
+    QuizSessionService,
+    QuestionBankFacade,
+  ],
+  exports: [QuestionBankFacade],
 })
 export class AssessmentGenerationModule {}

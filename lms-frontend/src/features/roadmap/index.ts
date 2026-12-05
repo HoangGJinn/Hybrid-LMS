@@ -1,4 +1,11 @@
 // Public API of the "roadmap" feature. Import from "@features/roadmap" outside this folder.
-export { useRoadmaps } from './hooks/useRoadmaps';
+export { useRoadmaps, useGenerateRoadmap, useUpdateRoadmapItemStatus } from './hooks/useRoadmaps';
 export { roadmapKeys } from './api/queryKeys';
-export type { LearningRoadmap } from './types/roadmap.types';
+export type {
+  LearningRoadmap,
+  RoadmapItem,
+  RoadmapItemStatus,
+  SubjectRoadmap,
+  SubjectTopicMastery,
+  TopicLevel,
+} from './types/roadmap.types';

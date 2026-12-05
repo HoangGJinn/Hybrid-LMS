@@ -25,6 +25,14 @@ export interface KcMasteryProfile {
   readonly confident: boolean;
 }
 
+/** Mastery của một (sinh viên, topic): p_know của BKT cùng số lần làm. */
+export interface KcMasteryPoint {
+  readonly pMastery: number;
+  readonly attemptsCount: number;
+  readonly level: MasteryLevelKey;
+  readonly confident: boolean;
+}
+
 /** Cổng để module khác cập nhật và đọc mastery của sinh viên. */
 @Injectable()
 export class MasteryFacade {
@@ -78,6 +86,25 @@ export class MasteryFacade {
         row.kcId,
         { level: masteryLevelOf(row.pMastery), confident: row.attemptsCount >= MIN_CONFIDENT_ATTEMPTS },
       ]),
+    );
+  }
+
+  /** p_know của sinh viên theo từng topic đã làm ít nhất một câu; topic chưa làm thì không có trong kết quả. */
+  async getMasteryByKc(studentId: string, kcIds: readonly string[]): Promise<Map<string, KcMasteryPoint>> {
+    if (kcIds.length === 0) return new Map();
+    const rows = await this.mastery.find({ where: { studentId, kcId: In([...kcIds]) } });
+    return new Map(
+      rows
+        .filter((row) => row.attemptsCount > 0)
+        .map((row) => [
+          row.kcId,
+          {
+            pMastery: row.pMastery,
+            attemptsCount: row.attemptsCount,
+            level: masteryLevelOf(row.pMastery),
+            confident: row.attemptsCount >= MIN_CONFIDENT_ATTEMPTS,
+          },
+        ]),
     );
   }
 }

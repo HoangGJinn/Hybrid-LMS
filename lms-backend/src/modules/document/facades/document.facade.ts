@@ -5,6 +5,7 @@ import { ContentFacade } from '../../content/facades/content.facade.js';
 import { DocumentRepository } from '../repositories/document.repository.js';
 import { KnowledgeComponentRepository } from '../repositories/knowledge-component.repository.js';
 import type { GenerationSource } from '../types/generation-source.type.js';
+import type { SubjectTopicView } from '../types/subject-topic.type.js';
 
 const PDF_CONTENT_TYPE = 'application/pdf';
 
@@ -17,6 +18,35 @@ export class DocumentFacade {
     private readonly contentFacade: ContentFacade,
     private readonly kcRepository: KnowledgeComponentRepository,
   ) {}
+
+  /** Topic (KC) của các môn học kèm topic tiên quyết, theo thứ tự trong môn; dùng để lập lộ trình học. */
+  async getSubjectTopics(subjectIds: readonly string[]): Promise<SubjectTopicView[]> {
+    const topics = await this.kcRepository.findBySubjectIds(subjectIds);
+    const links = await this.kcRepository.findPrerequisiteLinks(topics.map((kc) => kc.id));
+    const prereqs = new Map<string, string[]>();
+    for (const link of links) {
+      prereqs.set(link.kcId, [...(prereqs.get(link.kcId) ?? []), link.prereqKcId]);
+    }
+    return topics.flatMap((kc) =>
+      kc.subjectId
+        ? [
+            {
+              kcId: kc.id,
+              subjectId: kc.subjectId,
+              name: kc.name,
+              description: kc.description,
+              orderIndex: kc.orderIndex,
+              prerequisiteKcIds: prereqs.get(kc.id) ?? [],
+            },
+          ]
+        : [],
+    );
+  }
+
+  /** Các đoạn tài liệu liên quan nhất của mỗi topic (có thể rỗng khi tài liệu chưa được phân đoạn theo topic). */
+  getTopSegmentIds(kcIds: readonly string[], perKc = 3): Promise<Map<string, string[]>> {
+    return this.kcRepository.findTopSegmentIds(kcIds, perKc);
+  }
 
   /** Tài liệu của một lớp (id, tiêu đề, topic) cho giảng viên quản lý lớp đó; dùng để gom ngân hàng câu hỏi theo khoá học. */
   async getClassDocuments(
