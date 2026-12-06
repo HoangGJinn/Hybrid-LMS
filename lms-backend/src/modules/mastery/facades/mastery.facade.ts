@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, type EntityManager } from 'typeorm';
 import { BKT_PARAMS, MIN_CONFIDENT_ATTEMPTS } from '../constants/bkt.constant.js';
 import { StudentAiFeedback } from '../entities/student-ai-feedback.entity.js';
-import { StudentKcMasteryHistory } from '../entities/student-kc-mastery-history.entity.js';
 import { StudentKcMastery } from '../entities/student-kc-mastery.entity.js';
 import { toKcFeedbackView, type KcFeedbackView, type SaveFeedbackInput } from '../types/feedback.type.js';
 import { updateKnowledge } from '../utils/bkt.util.js';
@@ -50,36 +49,30 @@ export class MasteryFacade {
    */
   async recordAnswer(manager: EntityManager, input: RecordedAnswer): Promise<void> {
     const { studentId, kcId, answerId, isCorrect } = input;
-    await manager
-      .createQueryBuilder()
-      .insert()
-      .into(StudentKcMastery)
-      .values({
-        studentId,
-        kcId,
-        pMastery: BKT_PARAMS.pInit,
-        attemptsCount: 0,
-        lastUpdated: new Date(),
-      })
-      .orIgnore()
-      .execute();
-    const mastery = await manager.findOneOrFail(StudentKcMastery, {
-      where: { studentId, kcId },
-      lock: { mode: 'pessimistic_write' },
-    });
 
-    const pBefore = mastery.pMastery;
-    const pAfter = round3(updateKnowledge(pBefore, isCorrect, BKT_PARAMS));
-    await manager.update(
-      StudentKcMastery,
-      { id: mastery.id },
-      {
-        pMastery: pAfter,
-        attemptsCount: mastery.attemptsCount + 1,
-        lastUpdated: new Date(),
-      },
+    // 1 câu: tạo dòng nếu chưa có, và khoá hàng (DO UPDATE) rồi trả luôn giá trị hiện tại.
+    const [current] = await manager.query<{ id: string; pMastery: string; attemptsCount: number }[]>(
+      `INSERT INTO student_kc_mastery (student_id, kc_id, p_mastery, attempts_count, last_updated)
+       VALUES ($1, $2, $3, 0, now())
+       ON CONFLICT (student_id, kc_id) DO UPDATE SET last_updated = now()
+       RETURNING id, p_mastery AS "pMastery", attempts_count AS "attemptsCount"`,
+      [studentId, kcId, BKT_PARAMS.pInit],
     );
-    await manager.insert(StudentKcMasteryHistory, { studentId, kcId, answerId, pBefore, pAfter });
+
+    const pBefore = Number(current.pMastery);
+    const pAfter = round3(updateKnowledge(pBefore, isCorrect, BKT_PARAMS));
+
+    // 1 câu: cập nhật mastery và ghi lịch sử cùng lúc.
+    await manager.query(
+      `WITH upd AS (
+         UPDATE student_kc_mastery
+            SET p_mastery = $2, attempts_count = attempts_count + 1, last_updated = now()
+          WHERE id = $1
+       )
+       INSERT INTO student_kc_mastery_history (student_id, kc_id, answer_id, p_before, p_after)
+       VALUES ($3, $4, $5, $6, $2)`,
+      [current.id, pAfter, studentId, kcId, answerId, pBefore],
+    );
   }
 
   /** Hồ sơ mastery của sinh viên theo từng topic; topic chưa có dòng nào thì không có trong kết quả. */

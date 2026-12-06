@@ -20,8 +20,9 @@ export const useAnswerQuestion = (quizId: string) => {
           correctCount: questions.filter((q) => q.isCorrect).length,
         };
       });
-      // Every answer moves the topic's mastery, so refresh it instead of waiting for the quiz to finish.
-      return queryClient.invalidateQueries({ queryKey: masteryKeys.all });
+      // Every answer moves the topic's mastery, so refresh it in the background.
+      // Không return: nếu không, nút "Checking…" phải chờ cả lần refetch mastery.
+      void queryClient.invalidateQueries({ queryKey: masteryKeys.all });
     },
   });
 };

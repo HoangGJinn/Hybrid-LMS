@@ -157,9 +157,8 @@ export class QuizSessionService {
    * không cập nhật mastery vì không cho biết sinh viên có nắm kiến thức hay không.
    */
   async answer(quizId: string, dto: AnswerQuestionDto, user: AuthenticatedUser): Promise<QuizSessionQuestionView> {
-    const { quiz, items } = await this.load(this.quizzes.manager, quizId, user);
+    const { quiz, item } = await this.loadForAnswer(quizId, dto.questionId, user);
     if (!OPEN_STATUSES.includes(quiz.status)) throw new ConflictException('Bài làm này đã kết thúc');
-    const item = items.find((i) => i.id === dto.questionId);
     if (!item?.question) throw new BadRequestException('Câu hỏi không thuộc bài làm này');
     const chosen = item.question.options.find((o) => o.id === dto.optionId);
     if (!chosen) throw new BadRequestException('Đáp án không thuộc câu hỏi');
@@ -258,6 +257,23 @@ export class QuizSessionService {
       .innerJoin('q.sourceSegment', 'segment')
       .where('q.status = :status', { status: QuestionStatus.APPROVED })
       .andWhere('segment.documentId = :documentId', { documentId });
+  }
+
+  /** Chỉ nạp đúng 1 câu cần chấm (thay vì cả bài), 2 query chạy song song. Người khác nhận 404. */
+  private async loadForAnswer(quizId: string, itemId: string, user: AuthenticatedUser) {
+    const manager = this.quizzes.manager;
+    const [quiz, item] = await Promise.all([
+      manager.findOne(QuizInstance, {
+        where: { id: quizId, studentId: user.id },
+        select: { id: true, status: true },
+      }),
+      manager.findOne(QuizInstanceQuestion, {
+        where: { id: itemId, quizInstanceId: quizId },
+        relations: { question: { options: true } },
+      }),
+    ]);
+    if (!quiz) throw new NotFoundException('Quiz not found');
+    return { quiz, item };
   }
 
   /** Chỉ chủ bài làm mới đọc được; người khác nhận 404 như thể bài không tồn tại. */
