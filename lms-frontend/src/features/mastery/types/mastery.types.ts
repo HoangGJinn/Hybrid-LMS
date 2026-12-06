@@ -1,28 +1,13 @@
-// export interface KnowledgeComponent {
-//   id: string;
-//   name: string;
-// }
-
-// export interface KcMastery {
-//   id: string;
-//   kcId: string;
-//   kcName: string;
-//   pMastery: number;
-//   attemptsCount: number;
-//   lastUpdated: string;
-//   nextReviewAt: string | null;
-// }
-
-// export interface SubjectCompetency {
-//   id: string;
-//   subjectId: string;
-//   subjectName: string;
-//   abilityScore: number;
-//   quizzesTaken: number;
-// }
 
 export interface KnowledgeComponent {
   id: string;
+  name: string;
+}
+
+/** A course (class) the student is enrolled in. */
+export interface KcCourse {
+  id: string;
+  code: string;
   name: string;
 }
 
@@ -34,6 +19,8 @@ export interface KcMastery {
   pMastery: number;
   attemptsCount: number;
   correctCount: number;
+  /** Courses of the student whose documents cover this topic; empty when no current course does. */
+  courses: KcCourse[];
   /** p_know after each of the latest answers, oldest first. */
   recentPoints: number[];
   /** Whether each of the latest answers was correct, same order as `recentPoints`. */

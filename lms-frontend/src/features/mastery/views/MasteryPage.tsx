@@ -10,6 +10,12 @@ import { TopicCard } from '../components/TopicCard';
 import { useKcMastery } from '../hooks/useMastery';
 import type { KcMastery } from '../types/mastery.types';
 import {
+  ALL_COURSES,
+  courseOptions,
+  filterByCourse,
+  resolveCourse,
+} from '../utils/course-filter';
+import {
   LEVEL_LIST,
   levelOf,
   masteryLevel,
@@ -27,9 +33,14 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'strong', label: 'Mastered' },
 ];
 
-const MasteryContent = ({ kcs }: { kcs: KcMastery[] }) => {
-  const summary = useMemo(() => summarizeStudent(kcs), [kcs]);
+const MasteryContent = ({ allKcs }: { allKcs: KcMastery[] }) => {
+  const [courseFilter, setCourseFilter] = useState<string>(ALL_COURSES);
   const [filter, setFilter] = useState<Filter>('all');
+  const options = useMemo(() => courseOptions(allKcs), [allKcs]);
+  const course = resolveCourse(options, courseFilter);
+  // Everything below (stats, level counts, list) follows the chosen course.
+  const kcs = useMemo(() => filterByCourse(allKcs, course), [allKcs, course]);
+  const summary = useMemo(() => summarizeStudent(kcs), [kcs]);
   const visible = useMemo(
     () =>
       kcs
@@ -39,9 +50,32 @@ const MasteryContent = ({ kcs }: { kcs: KcMastery[] }) => {
     [kcs, filter],
   );
   const average = masteryLevel(summary.average);
+  // With a single course there is nothing to choose between.
+  const hasCourseChoice = options.length > 1;
 
   return (
     <div className="space-y-6">
+      {hasCourseChoice && (
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor="mastery-course-filter" className="text-sm font-medium">
+            Course
+          </label>
+          <select
+            id="mastery-course-filter"
+            value={course}
+            onChange={(e) => setCourseFilter(e.target.value)}
+            className="h-9 max-w-full rounded-md border bg-background px-3 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary sm:max-w-[360px]"
+          >
+            <option value={ALL_COURSES}>All courses · {allKcs.length} topics</option>
+            {options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label} · {o.topicCount} {o.topicCount === 1 ? 'topic' : 'topics'}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Average mastery"
@@ -112,7 +146,7 @@ const MasteryContent = ({ kcs }: { kcs: KcMastery[] }) => {
         ) : (
           <div className="space-y-3">
             {visible.map((kc) => (
-              <TopicCard key={kc.id} kc={kc} />
+              <TopicCard key={kc.id} kc={kc} showCourses={hasCourseChoice && course === ALL_COURSES} />
             ))}
           </div>
         )}
@@ -139,7 +173,7 @@ const MasteryPage = () => {
           />
         }
       >
-        {(kcs) => <MasteryContent kcs={kcs} />}
+        {(kcs) => <MasteryContent allKcs={kcs} />}
       </AsyncView>
     </div>
   );

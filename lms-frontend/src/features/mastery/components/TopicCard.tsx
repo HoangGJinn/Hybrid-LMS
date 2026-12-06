@@ -76,8 +76,8 @@ const HistoryList = ({ entries }: { entries: readonly KcHistoryEntry[] }) => (
   </ol>
 );
 
-/** One topic: level, bar with the 40/70 marks, trend; opens into the progress chart and every answer. */
-export const TopicCard = ({ kc }: { kc: KcMastery }) => {
+/** One topic: level, bar with the 40/70 marks, trend; opens into the progress chart and every answer. `showCourses` names the courses it belongs to. */
+export const TopicCard = ({ kc, showCourses = false }: { kc: KcMastery; showCourses?: boolean }) => {
   const [open, setOpen] = useState(false);
   const history = useKcHistory(kc.kcId, open);
   const accuracy = kc.attemptsCount > 0 ? Math.round((kc.correctCount / kc.attemptsCount) * 100) : 0;
@@ -108,6 +108,9 @@ export const TopicCard = ({ kc }: { kc: KcMastery }) => {
           </div>
           <p className="m-0 mt-1.5 text-xs text-muted-foreground">
             {kc.attemptsCount} answers · {kc.correctCount} correct ({accuracy}%)
+            {showCourses && kc.courses.length > 0 && (
+              <> · {kc.courses.map((c) => c.code || c.name).join(', ')}</>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-4">

@@ -1,31 +1,3 @@
-// import type { StudentKcMastery } from '../entities/student-kc-mastery.entity.js';
-
-// export class KcMasteryView {
-//   constructor(
-//     readonly id: string,
-//     readonly kcId: string,
-//     readonly kcName: string,
-//     /** p_know của BKT, 0..1. */
-//     readonly pMastery: number,
-//     readonly attemptsCount: number,
-//     readonly lastUpdated: Date,
-//     /** Chưa có lịch ôn tập (SM-2) trong phiên bản hiện tại. */
-//     readonly nextReviewAt: string | null,
-//   ) {}
-
-//   /** `mastery` cần nạp sẵn knowledgeComponent. */
-//   static from(mastery: StudentKcMastery): KcMasteryView {
-//     return new KcMasteryView(
-//       mastery.id,
-//       mastery.kcId,
-//       mastery.knowledgeComponent.name,
-//       mastery.pMastery,
-//       mastery.attemptsCount,
-//       mastery.lastUpdated,
-//       null,
-//     );
-//   }
-// }
 
 import type { StudentKcMastery } from '../entities/student-kc-mastery.entity.js';
 
@@ -42,6 +14,13 @@ export interface KcStats {
   readonly recentResults: boolean[];
 }
 
+/** Một khoá học (lớp) mà sinh viên đang học và có tài liệu thuộc topic này. */
+export interface KcCourseRef {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+}
+
 export class KcMasteryView {
   constructor(
     readonly id: string,
@@ -56,10 +35,16 @@ export class KcMasteryView {
     readonly lastUpdated: Date,
     /** Chưa có lịch ôn tập (SM-2) trong phiên bản hiện tại. */
     readonly nextReviewAt: string | null,
+    /** Các khoá học của sinh viên có tài liệu thuộc topic này; rỗng khi topic không còn nằm trong lớp nào sinh viên đang học. */
+    readonly courses: KcCourseRef[],
   ) {}
 
   /** `mastery` cần nạp sẵn knowledgeComponent. */
-  static from(mastery: StudentKcMastery, stats?: KcStats): KcMasteryView {
+  static from(
+    mastery: StudentKcMastery,
+    stats?: KcStats,
+    courses: KcCourseRef[] = [],
+  ): KcMasteryView {
     return new KcMasteryView(
       mastery.id,
       mastery.kcId,
@@ -71,6 +56,7 @@ export class KcMasteryView {
       stats?.recentResults ?? [],
       mastery.lastUpdated,
       null,
+      courses,
     );
   }
 }

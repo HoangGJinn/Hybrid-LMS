@@ -1,6 +1,7 @@
 import type {
   ClassMastery,
   ClassMasteryCell,
+  KcCourse,
   KcHistoryEntry,
   KcMastery,
   SubjectCompetency,
@@ -46,12 +47,27 @@ const TOPICS = [
   { kcId: 'kc-5', name: 'Ch.5 Memory management', results: [true, true] },
 ];
 
-const historyByKc = new Map(TOPICS.map((t) => [t.kcId, buildHistory(t.kcId, t.results)]));
+const OS_COURSE: KcCourse = { id: 'class-os', code: 'OS01', name: 'Hệ điều hành CLC01' };
+const NET_COURSE: KcCourse = { id: 'class-net', code: 'NET01', name: 'Mạng máy tính CLC01' };
+
+/** Topics of a second course, so the student mock can show the course filter; the class (lecturer) mock stays on TOPICS. */
+const NET_TOPICS = [
+  { kcId: 'kc-6', name: 'Ch.1 Network layers', results: [true, true, false, true, true] },
+  { kcId: 'kc-7', name: 'Ch.2 TCP and UDP', results: [false, false, true, false, false, true] },
+  { kcId: 'kc-8', name: 'Ch.3 Routing', results: [true, false, true] },
+];
+
+const STUDENT_TOPICS: { kcId: string; name: string; results: boolean[]; courses: KcCourse[] }[] = [
+  ...TOPICS.map((t) => ({ ...t, courses: [OS_COURSE] })),
+  ...NET_TOPICS.map((t) => ({ ...t, courses: [NET_COURSE] })),
+];
+
+const historyByKc = new Map(STUDENT_TOPICS.map((t) => [t.kcId, buildHistory(t.kcId, t.results)]));
 
 export const mockKcHistory = (kcId: string): KcHistoryEntry[] =>
   historyByKc.get(kcId) ?? [];
 
-export const mockKcMastery: KcMastery[] = TOPICS.map((t) => {
+export const mockKcMastery: KcMastery[] = STUDENT_TOPICS.map((t) => {
   const history = historyByKc.get(t.kcId) ?? [];
   const last = history[history.length - 1];
   const recent = history.slice(-10);
@@ -62,6 +78,7 @@ export const mockKcMastery: KcMastery[] = TOPICS.map((t) => {
     pMastery: last?.pAfter ?? P_INIT,
     attemptsCount: history.length,
     correctCount: history.filter((h) => h.isCorrect).length,
+    courses: t.courses,
     recentPoints: recent.map((h) => h.pAfter),
     recentResults: recent.map((h) => h.isCorrect),
     lastUpdated: last?.answeredAt ?? new Date().toISOString(),

@@ -10,11 +10,18 @@ import {
   KcMasteryView,
   RECENT_POINTS_LIMIT,
   type ClassMasteryView,
+  type KcCourseRef,
   type KcHistoryEntryView,
   type KcStats,
 } from '../types/mastery-views.type.js';
 import { groupBy } from '../utils/group-by.util.js';
 
+interface CourseRow {
+  kcId: string;
+  id: string;
+  code: string;
+  name: string;
+}
 interface CorrectRow {
   kcId: string;
   correct: number;
@@ -41,7 +48,7 @@ export class MasteryService {
     private readonly documents: DocumentFacade,
   ) {}
 
-  /** Mastery theo KC của sinh viên (chỉ KC đã có ít nhất một lần làm), kèm số câu đúng và xu hướng gần đây. */
+  /** Mastery theo KC của sinh viên (chỉ KC đã có ít nhất một lần làm), kèm số câu đúng, xu hướng gần đây và các khoá học chứa topic. */
   async listKcMastery(studentId: string): Promise<KcMasteryView[]> {
     const rows = await this.mastery.find({
       where: { studentId, attemptsCount: MoreThan(0) },
@@ -49,8 +56,14 @@ export class MasteryService {
       order: { knowledgeComponent: { name: 'ASC' } },
     });
     if (rows.length === 0) return [];
-    const stats = await this.loadStats(studentId);
-    return rows.map((row) => KcMasteryView.from(row, stats.get(row.kcId)));
+    const [stats, courses] = await Promise.all([
+      this.loadStats(studentId),
+      this.loadCourses(
+        studentId,
+        rows.map((row) => row.kcId),
+      ),
+    ]);
+    return rows.map((row) => KcMasteryView.from(row, stats.get(row.kcId), courses.get(row.kcId)));
   }
 
   /** Các câu trả lời gần nhất đã làm thay đổi mastery của một topic, cũ → mới. */
@@ -108,6 +121,35 @@ export class MasteryService {
           .sort((a, b) => (topicOrder.get(a.kcId) ?? 0) - (topicOrder.get(b.kcId) ?? 0)),
       })),
     };
+  }
+
+  /**
+   * Với mỗi topic, các lớp sinh viên đang học (còn hoạt động) có tài liệu hiển thị gắn topic đó.
+   * Điều kiện hiển thị giống trang dashboard của sinh viên: section và item còn hiển thị, chưa bị xoá.
+   * Sắp xếp theo mã lớp để thứ tự ổn định giữa các lần gọi.
+   */
+  private async loadCourses(
+    studentId: string,
+    kcIds: readonly string[],
+  ): Promise<Map<string, KcCourseRef[]>> {
+    const rows = await this.mastery.query<CourseRow[]>(
+      `SELECT DISTINCT d.kc_id AS "kcId", c.id AS "id", c.class_code AS "code", c.name AS "name"
+         FROM class_students cs
+         JOIN classes c ON c.id = cs.class_id AND c.deleted_at IS NULL AND c.is_active = true
+         JOIN sections sec ON sec.class_id = c.id AND sec.is_visible = true
+         JOIN section_items si ON si.section_id = sec.id
+                              AND si.document_id IS NOT NULL
+                              AND si.is_visible = true
+                              AND si.deleted_at IS NULL
+         JOIN documents d ON d.id = si.document_id
+        WHERE cs.student_id = $1 AND d.kc_id = ANY($2::uuid[])
+        ORDER BY c.class_code ASC`,
+      [studentId, [...kcIds]],
+    );
+    const byKc = groupBy(rows, (r) => r.kcId);
+    return new Map(
+      [...byKc].map(([kcId, list]) => [kcId, list.map((r) => ({ id: r.id, code: r.code, name: r.name }))]),
+    );
   }
 
   private async loadStats(studentId: string): Promise<Map<string, KcStats>> {
