@@ -1,6 +1,6 @@
 # Kiểm thử Hiệu năng & Chịu tải (k6 Load Test — Mục 2.3.3.3)
 
-Script [`lms-load.k6.js`](./lms-load.k6.js) kiểm chứng trực tiếp 2 ràng buộc định lượng trong mục **2.3.3.3** trên môi trường triển khai thực tế:
+Script [`lms-load.k6.js`](../tests/perf/lms-load.k6.js) kiểm chứng trực tiếp 2 ràng buộc định lượng trong mục **2.3.3.3** trên môi trường triển khai thực tế:
 - **Độ trễ API:** Healthcheck `p(95) < 500 ms` và nhóm API nghiệp vụ cốt lõi `p(95) < 500 ms` (với nhịp nghỉ người dùng thực tế `2–4s`).
 - **Khả năng chịu tải đồng thời:** Ramp `25 -> 50` người dùng ảo (VUs) cho tải định mức 1 lớp học thi cùng lúc (tùy chọn nâng `TARGET_VUS=100` / `200` để đo giới hạn tải cực đại), tỷ lệ lỗi `http_req_failed < 1%` và `checks > 99%`.
 

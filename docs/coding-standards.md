@@ -333,7 +333,7 @@ src/
 
 ### 7.1 Chiến lược Nhánh & Commit
 
-Tuân thủ hướng dẫn tại [`GIT_STRATEGY.md`](GIT_STRATEGY.md):
+Tuân thủ hướng dẫn tại [`git-strategy.md`](git-strategy.md):
 - **Tên nhánh:** `feature/<module>-<mô-tả-ngắn>`, `fix/<module>-<mô-tả-ngắn>`, `chore/<mô-tả>`.
 - **Commit Message:** Định dạng Conventional Commits ở thể mệnh lệnh, không có dấu chấm ở cuối:
   ```
