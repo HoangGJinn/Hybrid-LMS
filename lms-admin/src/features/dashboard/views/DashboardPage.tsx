@@ -52,7 +52,7 @@ const DashboardPage = () => {
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('ALL');
   const recentLogs = useAuditLogs({
     page: 1,
-    limit: 8,
+    limit: 6,
     category: activityFilter === 'ALL' ? undefined : activityFilter,
   });
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
@@ -266,14 +266,14 @@ const DashboardPage = () => {
                   </div>
                 </div>
 
-                <div className="lg:col-span-4">
+                <div className="min-w-0 lg:relative lg:col-span-4">
                   <AttentionPanel overview={overview} />
                 </div>
               </div>
 
               {/* Row 2: Traffic trend (card) + Online users (flat) */}
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="lg:col-span-7">
+              <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+                <div className="min-w-0 lg:col-span-7">
                   <TrafficTrendCard
                     traffic={traffic}
                     points={overview.trends.loginsByDay}
@@ -281,19 +281,19 @@ const DashboardPage = () => {
                     onDaysChange={setTrendDays}
                   />
                 </div>
-                <div className="lg:col-span-5">
+                <div className="min-w-0 lg:relative lg:col-span-5">
                   <PresenceCard traffic={traffic} />
                 </div>
               </div>
 
               {/* Row 3: Subject enrolment (card) + Hourly activity (flat) */}
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="lg:col-span-7">
+              <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+                <div className="min-w-0 lg:col-span-7">
                   <SubjectDistributionCard
                     items={overview.subjectDistribution}
                   />
                 </div>
-                <div className="lg:col-span-5">
+                <div className="min-w-0 lg:col-span-5">
                   <HourlyActivityCard points={overview.trends.activityByHour} />
                 </div>
               </div>
@@ -347,7 +347,7 @@ const DashboardPage = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedLog(item)}
-                        className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-[4px] border-0 bg-transparent px-2 py-2.5 text-left transition-colors hover:bg-muted/70"
+                        className="flex w-full min-w-0 items-center gap-3 rounded-[4px] border-0 bg-transparent px-2 py-2.5 text-left transition-colors hover:bg-muted/70"
                       >
                         <span
                           aria-hidden="true"
@@ -356,7 +356,7 @@ const DashboardPage = () => {
                             getActionDotTone(item),
                           )}
                         />
-                        <span className="w-36 shrink-0 truncate text-xs font-medium text-muted-foreground">
+                        <span className="w-28 shrink-0 truncate text-xs font-medium text-muted-foreground sm:w-36">
                           {meta.label}
                         </span>
                         <span className="min-w-0 flex-1">

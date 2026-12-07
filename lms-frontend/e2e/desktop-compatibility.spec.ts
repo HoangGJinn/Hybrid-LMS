@@ -6,13 +6,13 @@ const assertNoHorizontalOverflow = async (page: Page) => {
   const viewport = page.viewportSize();
   expect(viewport).toEqual({ width: 1280, height: 720 });
 
+  await page.waitForFunction(() => document.body.innerText.trim().length > 0);
+
   const metrics = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth,
-    bodyTextLength: document.body.innerText.trim().length,
   }));
 
-  expect(metrics.bodyTextLength).toBeGreaterThan(0);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
 };
 
