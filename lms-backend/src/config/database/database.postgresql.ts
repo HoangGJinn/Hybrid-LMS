@@ -28,7 +28,7 @@ export class PostgresDatabase {
       database: this.configService.get<string>('DATABASE_NAME'),
       ssl,
       extra: {
-        max: 10,
+        max: 15,
         idleTimeoutMillis: 120000,
         connectionTimeoutMillis: 10000,
         keepAlive: true,

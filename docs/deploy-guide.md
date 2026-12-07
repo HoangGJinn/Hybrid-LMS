@@ -1,6 +1,6 @@
 # Production Deployment Guide (AWS EC2 + CloudFront + Cloudflare)
 
-This directory contains the production infrastructure configurations and templates for running the Hybrid LMS Backend on an AWS EC2 instance.
+The `deploy/` directory contains the production infrastructure configurations and templates for running the Hybrid LMS Backend on an AWS EC2 instance.
 
 ---
 
@@ -21,8 +21,7 @@ deploy/
 ├── docker-compose.prod.yml   # Production Docker Compose for EC2
 ├── nginx/
 │   └── api.adalms.tech.conf  # Nginx reverse proxy configuration
-├── .env.production.example   # Template for production environment variables
-└── README.md                 # This guide
+└── .env.production.example   # Template for production environment variables
 ```
 
 ---

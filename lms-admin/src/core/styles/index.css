@@ -85,3 +85,34 @@
     min-height: 100svh;
   }
 }
+
+@layer utilities {
+  .dashboard-scroll {
+    --scrollbar-thumb: hsl(var(--muted-foreground) / 0.45);
+    --scrollbar-track: transparent;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+  }
+}
+
+@supports not (scrollbar-color: auto) {
+  .dashboard-scroll {
+    scrollbar-width: auto;
+  }
+
+  .dashboard-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .dashboard-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+
+  .dashboard-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
