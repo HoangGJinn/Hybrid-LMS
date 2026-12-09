@@ -103,21 +103,6 @@ export class DocumentItemRepository {
     await this.completionOrmRepository.insert(rows);
   }
 
-  /** Removes the class's section items that show the document and returns how many were removed. */
-  // async deleteItemsByDocument(classId: string, documentId: string): Promise<number> {
-  //   const result = await this.itemOrmRepository
-  //     .createQueryBuilder()
-  //     .delete()
-  //     .from(SectionItem)
-  //     .where('document_id = :documentId', { documentId })
-  //     .andWhere(
-  //       'section_id IN (SELECT id FROM sections WHERE class_id = :classId)',
-  //       { classId },
-  //     )
-  //     .execute();
-  //   return result.affected ?? 0;
-  // }
-
     /**
    * Soft-deletes the class's section items that show the document and returns how many were deleted.
    * The document and its file stay (see isDocumentReferenced) until the clean-up job removes them.
@@ -144,5 +129,35 @@ export class DocumentItemRepository {
   /** Tells whether any section item, in any class, still shows the document. */
   async isDocumentReferenced(documentId: string): Promise<boolean> {
     return this.itemOrmRepository.exists({ where: { documentId } });
+  }
+
+  /** Of the given documents, the ids some section item (deleted or not) still points at. */
+  async findReferencedIds(documentIds: string[]): Promise<Set<string>> {
+    if (documentIds.length === 0) return new Set();
+    const rows = await this.itemOrmRepository
+      .createQueryBuilder('item')
+      .select('item.documentId', 'documentId')
+      .where('item.documentId IN (:...documentIds)', { documentIds })
+      .distinct(true)
+      .getRawMany<{ documentId: string }>();
+    return new Set(rows.map((row) => row.documentId));
+  }
+
+  /**
+   * Permanently removes the document items that were soft-deleted before `cutoff`
+   * and returns the ids of the documents they pointed at.
+   */
+  async purgeDeletedBefore(cutoff: Date): Promise<string[]> {
+    const result = await this.itemOrmRepository
+      .createQueryBuilder()
+      .delete()
+      .from(SectionItem)
+      .where('item_type = :itemType', { itemType: ItemType.DOCUMENT })
+      .andWhere('deleted_at IS NOT NULL')
+      .andWhere('deleted_at < :cutoff', { cutoff })
+      .returning('document_id')
+      .execute();
+    const rows = result.raw as { document_id: string | null }[];
+    return [...new Set(rows.flatMap((row) => row.document_id ?? []))];
   }
 }

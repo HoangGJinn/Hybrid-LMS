@@ -16,6 +16,7 @@ import { DocumentRepository } from './repositories/document.repository.js';
 import { KnowledgeComponentRepository } from './repositories/knowledge-component.repository.js';
 import { DocumentService } from './services/document.service.js';
 import { KcService } from './services/kc.service.js';
+import { DocumentCleanupService } from './services/document-cleanup.service.js';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { KcService } from './services/kc.service.js';
     DocumentService,
     KcService,
     DocumentFacade,
+    DocumentCleanupService,
   ],
   exports: [DocumentFacade],
 })

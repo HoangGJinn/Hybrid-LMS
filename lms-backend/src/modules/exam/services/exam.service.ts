@@ -192,9 +192,11 @@ export class ExamService {
   }
 
   /**
-   * UC-32: removes the exam from the class's sections, so students no longer see it. When nothing else shows
-   * it and nobody has started it, the exam, its questions and its question file are deleted for good (S3
-   * included); once a student has a session the data is kept, so their work and score are never lost.
+   * UC-32: removes the exam from the class's sections, so students no longer see it. The delete is soft:
+   * the section items are marked deleted (with who deleted them) and the exam, its questions, its question
+   * file and every student session are kept for 30 days; ExamCleanupService removes the exam afterwards only
+   * when nothing shows it and nobody has started it, so a student's work and score are never lost.
+   * Exception: an exam that was never put in any section and has no session is discarded right away.
    */
   async remove(
     classId: string,
@@ -203,14 +205,26 @@ export class ExamService {
   ): Promise<void> {
     await this.academicFacade.assertCanManageClass(classId, user);
     const exam = await this.findInClass(classId, examId);
-    await this.contentFacade.removeExamFromClass(classId, examId);
-    const isStillShown = await this.contentFacade.isExamReferenced(examId);
-    if (isStillShown || (await this.examRepository.hasSessions(examId))) return;
+    const removedItems = await this.contentFacade.removeExamFromClass(
+      classId,
+      examId,
+      user.id,
+    );
+    if (removedItems > 0) return;
+    const isNeverPlaced = !(await this.contentFacade.isExamReferenced(examId));
+    if (!isNeverPlaced || (await this.examRepository.hasSessions(examId))) {
+      throw new NotFoundException('Exam not found in this class');
+    }
+    await this.discardUnplaced(exam);
+  }
+
+  /** Deletes an exam that was never placed in a section; kept when a session appears in the meantime. */
+  private async discardUnplaced(exam: ExamSchedule): Promise<void> {
     try {
-      await this.examRepository.deleteById(examId);
+      await this.examRepository.deleteById(exam.id);
     } catch (error) {
       if (!isForeignKeyViolation(error)) throw error;
-      this.logger.warn(`Exam ${examId} kept: a student session still uses it`);
+      this.logger.warn(`Exam ${exam.id} kept: a student session still uses it`);
       return;
     }
     if (exam.fileQuestionId) {
