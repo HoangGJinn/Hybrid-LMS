@@ -8,3 +8,5 @@ export * from './mastery.mock';
 export * from './notification.mock';
 export * from './lecturer.mock';
 export * from './mock-api';
+export * from './roadmap.mock';
+export * from './analytics.mock';

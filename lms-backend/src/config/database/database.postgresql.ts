@@ -36,7 +36,8 @@ export class PostgresDatabase {
       // Auto-sync entities in development — TURN OFF in production!
       synchronize: process.env.NODE_ENV !== 'production',
       autoLoadEntities: true,
-      logging: process.env.NODE_ENV === 'development',
+      logging: process.env.NODE_ENV !== 'production' ? ['error', 'warn'] : false,
+      maxQueryExecutionTime: 200,
     };
   }
 }

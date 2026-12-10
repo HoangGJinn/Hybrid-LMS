@@ -1,3 +1,4 @@
+export { QuestionBankFacade } from './facades/question-bank.facade.js';
 export { GenerationJobStatus } from './enums/generation-job-status.enum.js';
 export { QuizInstanceStatus } from './enums/quiz-instance-status.enum.js';
 

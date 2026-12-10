@@ -25,10 +25,7 @@ import {
   lecturerMembersTabRoute,
   studentRosterRoute,
 } from '@features/participants/routes';
-import {
-  documentRoute,
-  lecturerDocumentRoute,
-} from '@features/documents/routes';
+import { documentRoute } from '@features/documents/routes';
 import { quizRoute } from '@features/quizzes/routes';
 import {
   assignmentDetailRoute,
@@ -40,10 +37,14 @@ import {
   studentExamsRoute,
 } from '@features/exams/routes';
 import { calendarRoute } from '@features/calendar/routes';
-import { masteryRoute } from '@features/mastery/routes';
+import { lecturerCompetenciesTabRoute, masteryRoute } from '@features/mastery/routes';
 import { roadmapRoute } from '@features/roadmap/routes';
 import { analyticsRoute } from '@features/analytics/routes';
-import { aiGeneratorRoute } from '@features/ai-generate/routes';
+import {
+  aiGeneratorRoute,
+  lecturerDocumentRoute,
+  lecturerQuestionBankTabRoute,
+} from '@features/ai-generate/routes';
 
 // Each feature owns its routes (features/<name>/routes.ts). This file only assembles them, so features never import each other to build the tree.
 export const router = createBrowserRouter([
@@ -96,7 +97,7 @@ export const router = createBrowserRouter([
                 children: [
                   lecturerDashboardRoute,
                   createLecturerClassRoutes({
-                    tabs: [lecturerMembersTabRoute],
+                    tabs: [lecturerMembersTabRoute, lecturerQuestionBankTabRoute, lecturerCompetenciesTabRoute],
                     detailPages: [
                       lecturerDocumentRoute,
                       assignmentDetailRoute,

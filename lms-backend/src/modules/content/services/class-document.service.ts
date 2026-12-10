@@ -76,4 +76,14 @@ export class ClassDocumentService {
   async isDocumentReferenced(documentId: string): Promise<boolean> {
     return this.documentItemRepository.isDocumentReferenced(documentId);
   }
+
+  /** Of the given documents, the ids some section item (deleted or not) still points at. */
+  async findReferencedDocumentIds(documentIds: string[]): Promise<Set<string>> {
+    return this.documentItemRepository.findReferencedIds(documentIds);
+  }
+
+  /** Permanently removes document items soft-deleted before `cutoff`; returns the documents they pointed at. */
+  async purgeDeletedDocumentItems(cutoff: Date): Promise<string[]> {
+    return this.documentItemRepository.purgeDeletedBefore(cutoff);
+  }
 }

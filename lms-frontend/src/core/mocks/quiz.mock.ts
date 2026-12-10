@@ -1,7 +1,25 @@
 import type { GenerationJob } from '@features/ai-generate';
-import type { QuizInstance } from '@features/quizzes';
+export interface MockQuiz {
+  id: string;
+  generationJobId: string;
+  studentId: string;
+  title: string;
+  targetDifficulty: 'EASY' | 'MEDIUM' | 'HARD';
+  numQuestions: number;
+  status: 'CREATED' | 'IN_PROGRESS' | 'SUBMITTED' | 'GRADED';
+  score: number | null;
+  createdAt: string;
+  questions: {
+    id: string;
+    content: string;
+    options: string[];
+    correctIndex: number;
+    kcId: string;
+    explanation: string;
+  }[];
+}
 
-export const mockQuizzes: QuizInstance[] = [
+export const mockQuizzes: MockQuiz[] = [
   {
     id: 'q1',
     generationJobId: 'job1',
@@ -44,10 +62,15 @@ export const mockQuizzes: QuizInstance[] = [
 export const mockGenerationJobs: GenerationJob[] = [
   {
     id: 'job1',
-    classId: 'c1',
-    documentIds: ['d2'],
-    numQuestions: 3,
     status: 'COMPLETED',
+    classId: 'c1',
+    documentId: 'd2',
+    numQuestions: 3,
+    createdCount: 3,
+    skippedCount: 0,
+    needsAttention: false,
+    error: null,
     createdAt: '2026-10-10T07:55:00Z',
+    finishedAt: '2026-10-10T07:56:00Z',
   },
 ];

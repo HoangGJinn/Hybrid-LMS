@@ -8,6 +8,7 @@ const tone: Record<string, string> = {
   CREATED: 'bg-muted text-muted-foreground',
   SUBMITTED: 'bg-accent text-accent-foreground',
   GRADED: 'bg-primary/30 text-brand',
+  EVALUATED: 'bg-primary/30 text-brand',
   COMPLETED: 'bg-primary/30 text-brand',
   OVERDUE: 'bg-destructive/10 text-destructive',
 };

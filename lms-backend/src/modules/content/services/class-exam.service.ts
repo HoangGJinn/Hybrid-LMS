@@ -20,11 +20,6 @@ export class ClassExamService {
     return this.examItemRepository.existsInClass(classId, examId, scope)
   }
 
-  /** Removes the exam from every section of the class; returns how many section items were removed. */
-  // async removeExam(classId: string, examId: string): Promise<number> {
-  //   return this.examItemRepository.deleteItemsByExam(classId, examId)
-  // }
-
   /** Soft-deletes the exam from every section of the class; returns how many section items were deleted. */
   async removeExam(
     classId: string,
@@ -45,5 +40,15 @@ export class ClassExamService {
     examIds: string[],
   ): Promise<string[]> {
     return this.examItemRepository.findExamIdsOfClass(classId, examIds)
+  }
+
+  /** Of the given exams, the ids some section item (deleted or not) still points at. */
+  async findReferencedExamIds(examIds: string[]): Promise<Set<string>> {
+    return this.examItemRepository.findReferencedIds(examIds)
+  }
+
+  /** Permanently removes exam items soft-deleted before `cutoff`; returns the exams they pointed at. */
+  async purgeDeletedExamItems(cutoff: Date): Promise<string[]> {
+    return this.examItemRepository.purgeDeletedBefore(cutoff)
   }
 }

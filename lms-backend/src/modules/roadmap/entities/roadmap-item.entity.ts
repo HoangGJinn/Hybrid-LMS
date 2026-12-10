@@ -81,4 +81,7 @@ export class RoadmapItem {
 
   @Column({ type: 'text', nullable: true })
   milestone: string | null;
+
+  @Column({ type: 'text', array: true, default: () => "'{}'" })
+  activities: string[];
 }

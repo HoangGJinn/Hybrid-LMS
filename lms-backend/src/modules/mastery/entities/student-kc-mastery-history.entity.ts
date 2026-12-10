@@ -6,6 +6,7 @@ import {
   ManyToOne,
   OneToOne,
   JoinColumn,
+  Index,
 } from 'typeorm';
 import { Student } from '../../user/entities/student.entity.js';
 import { KnowledgeComponent } from '../../document/entities/knowledge-component.entity.js';
@@ -13,6 +14,7 @@ import { QuizInstanceAnswer } from '../../assessment-generation/entities/quiz-in
 import { numericTransformer } from '../../../common/transformers/numeric.transformer.js';
 
 @Entity('student_kc_mastery_history')
+@Index('idx_mastery_history_student_kc', ['studentId', 'kcId'])
 export class StudentKcMasteryHistory {
   @PrimaryGeneratedColumn('uuid')
   readonly id: string;

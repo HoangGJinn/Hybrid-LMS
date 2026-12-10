@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Like, QueryFailedError, Repository } from 'typeorm';
+import { DataSource, In, Like, QueryFailedError, Repository } from 'typeorm';
 import { Document } from '../entities/document.entity.js';
+import { KcPrerequisite } from '../entities/kc-prerequisite.entity.js';
 import { KnowledgeComponent } from '../entities/knowledge-component.entity.js';
 
 const UNIQUE_VIOLATION = '23505';
@@ -33,6 +34,52 @@ export class KnowledgeComponentRepository {
 
   async findById(id: string): Promise<KnowledgeComponent | null> {
     return this.kcOrmRepository.findOne({ where: { id } });
+  }
+
+  async findByIds(ids: readonly string[]): Promise<KnowledgeComponent[]> {
+    return ids.length === 0 ? [] : this.kcOrmRepository.find({ where: { id: In([...ids]) } });
+  }
+
+  /** Topic của các môn, theo thứ tự trong môn. */
+  async findBySubjectIds(subjectIds: readonly string[]): Promise<KnowledgeComponent[]> {
+    return subjectIds.length === 0
+      ? []
+      : this.kcOrmRepository.find({
+          where: { subjectId: In([...subjectIds]) },
+          order: { orderIndex: 'ASC', name: 'ASC' },
+        });
+  }
+
+  /** Các cặp (topic, topic tiên quyết) của những topic đã cho. */
+  async findPrerequisiteLinks(
+    kcIds: readonly string[],
+  ): Promise<{ kcId: string; prereqKcId: string }[]> {
+    if (kcIds.length === 0) return [];
+    const rows = await this.dataSource.getRepository(KcPrerequisite).find({ where: { kcId: In([...kcIds]) } });
+    return rows.map((r) => ({ kcId: r.kcId, prereqKcId: r.prereqKcId }));
+  }
+
+  /** Tối đa `perKc` đoạn tài liệu liên quan nhất của mỗi topic (theo relevance_score). */
+  async findTopSegmentIds(kcIds: readonly string[], perKc: number): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    if (kcIds.length === 0) return result;
+    const rows = await this.dataSource.query<{ kcId: string; segmentId: string }[]>(
+      `SELECT t.kc_id AS "kcId", t.segment_id AS "segmentId" FROM (
+         SELECT kc_id, segment_id,
+                ROW_NUMBER() OVER (PARTITION BY kc_id ORDER BY relevance_score DESC) AS rn
+           FROM segment_knowledge_components
+          WHERE kc_id = ANY($1::uuid[])
+       ) t
+        WHERE t.rn <= $2
+        ORDER BY t.kc_id, t.rn`,
+      [[...kcIds], perKc],
+    );
+    for (const row of rows) {
+      const list = result.get(row.kcId) ?? [];
+      list.push(row.segmentId);
+      result.set(row.kcId, list);
+    }
+    return result;
   }
 
   async save(kc: KnowledgeComponent): Promise<KnowledgeComponent> {

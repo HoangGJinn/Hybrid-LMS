@@ -12,3 +12,11 @@ export const msUntilPtMidnight = (ms: number): number => {
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
   return ((24 - get('hour')) * 3600 - get('minute') * 60 - get('second')) * 1000;
 };
+
+/** "3 giờ 20 phút" / "45 phút" – dùng trong thông báo hết hạn mức. */
+export const formatWait = (ms: number): string => {
+  const totalMin = Math.max(1, Math.ceil(ms / 60_000));
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return h > 0 ? `${h} giờ${m ? ` ${m} phút` : ''}` : `${m} phút`;
+};

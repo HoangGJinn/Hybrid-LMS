@@ -75,25 +75,6 @@ export class AssignmentItemRepository {
     return restrictToLiveItems(query, scope).getRawMany<ClassAssignmentLink>();
   }
 
-  /** Removes the class's section items that show the assignment and returns how many were removed. */
-  // async deleteItemsByAssignment(
-  //   classId: string,
-  //   assignmentId: string,
-  // ): Promise<number> {
-  //   const result = await this.itemOrmRepository
-  //     .createQueryBuilder()
-  //     .delete()
-  //     .from(SectionItem)
-  //     .where('assignment_id = :assignmentId', { assignmentId })
-  //     .andWhere(
-  //       'section_id IN (SELECT id FROM sections WHERE class_id = :classId)',
-  //       { classId },
-  //     )
-  //     .execute();
-  //   return result.affected ?? 0;
-  // }
-
-
   /**
    * Places an existing assignment at the end of a section of the class, in one transaction.
    * Returns false when the section does not belong to the class.

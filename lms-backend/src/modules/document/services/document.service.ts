@@ -1,7 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { QueryFailedError } from 'typeorm';
 import { Role } from '../../../common/enums/role.enum.js';
 import type { AuthenticatedUser } from '../../../common/types/authenticated-user.type.js';
+import { isForeignKeyViolation } from '../../../common/utils/pg-error.util.js';
 import { FileFacade } from '../../../shared/file/facades/file.facade.js';
 import { AcademicFacade } from '../../academic/facades/academic.facade.js';
 import { ContentFacade } from '../../content/facades/content.facade.js';
@@ -11,14 +11,6 @@ import { KnowledgeComponentRepository } from '../repositories/knowledge-componen
 import { DocumentSummaryView } from '../types/document-summary-view.type.js';
 import { DocumentView } from '../types/document-view.type.js';
 import { deriveTopicName } from '../utils/topic-name.util.js';
-
-const FOREIGN_KEY_VIOLATION = '23503';
-
-
-const isForeignKeyViolation = (error: unknown): boolean =>
-  error instanceof QueryFailedError &&
-  'code' in error.driverError &&
-  error.driverError.code === FOREIGN_KEY_VIOLATION;
 
 /**
  * Business rules for viewing course documents: a user may open a document only through a class they
@@ -113,11 +105,11 @@ export class DocumentService {
   }
 
   /**
-   * UC-30: removes the document from the class and, when nothing else needs it, deletes the file for good
-   * (S3 object included). The file is KEPT when another class still shows the document, when it belongs
-   * to another lecturer, or when generated quizzes still depend on it. An upload that was never saved
-   * into a section (nothing to unlink) is cleaned up too.
-   * If S3 fails after the record is deleted, the request fails and the object stays orphaned in the bucket.
+   * UC-30: removes the document from the class. The delete is soft: the section items are marked deleted
+   * (with who deleted them) and the document and its file are kept for 30 days, then removed by
+   * DocumentCleanupService once no section item points at them.
+   * Exception: an upload that was never put in any section has nothing to unlink, so its owner discards it
+   * (record and S3 object) right away.
    */
   async remove(
     classId: string,
@@ -132,12 +124,22 @@ export class DocumentService {
     const removedItems = await this.contentFacade.removeDocumentFromClass(
       classId,
       documentId,
+      user.id,
     );
-    const isStillShown = await this.contentFacade.isDocumentReferenced(documentId);
-    if (removedItems === 0 && isStillShown) {
+    if (removedItems > 0) return;
+    const isNeverPlaced =
+      !(await this.contentFacade.isDocumentReferenced(documentId));
+    if (!isNeverPlaced || document.uploadedBy !== user.id) {
       throw new NotFoundException('Document not found in this class');
     }
-    if (isStillShown || document.uploadedBy !== user.id) return;
+    await this.discardUnplaced(document.id, document.fileId);
+  }
+
+  /** Deletes an upload that was never placed in a section; kept when generated content still uses it. */
+  private async discardUnplaced(
+    documentId: string,
+    fileId: string,
+  ): Promise<void> {
     try {
       await this.documentRepository.deleteById(documentId);
     } catch (error) {
@@ -145,7 +147,7 @@ export class DocumentService {
       this.logger.warn(`Document ${documentId} kept: generated content still uses it`);
       return;
     }
-    await this.fileFacade.deleteFile(document.fileId);
+    await this.fileFacade.deleteFile(fileId);
   }
 
   private async assertDocumentInClass(

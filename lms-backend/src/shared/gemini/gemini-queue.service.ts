@@ -3,8 +3,11 @@ import { Queue, QueueEvents } from 'bullmq';
 import { GeminiConfig } from './gemini.config.js';
 import { GeminiDataPolicyError } from './gemini.errors.js';
 import { GEMINI_TASKS, type GeminiKind } from './gemini.tasks.js';
+import { GeminiQuotaService } from './gemini-quota.service.js';
 import { redisConnection } from './gemini-redis.util.js';
 import type { GeneratedFeedback } from './schemas/feedback.schema.js';
+import type { GeminiFileRef } from './gemini.types.js';
+import type { GeneratedPdfQuestions } from './schemas/pdf-question.schema.js';
 import type { GeneratedQuestions } from './schemas/question.schema.js';
 import type { GeneratedRoadmap } from './schemas/roadmap.schema.js';
 
@@ -15,10 +18,15 @@ export interface GeminiJobData {
   prompt: string;
   /** true = nội dung tổng hợp/giả lập, được phép gửi lên bậc miễn phí. */
   synthetic: boolean;
+  /** File đã upload lên Files API (chỉ là tham chiếu nhỏ, an toàn để đi qua Redis). */
+  file?: GeminiFileRef;
+  /** Số lần job đã được đưa về hàng đợi vì Gemini quá tải (503). */
+  overloads?: number;
 }
 
 export interface GeminiResultMap {
   question: GeneratedQuestions;
+  pdf_question: GeneratedPdfQuestions;
   roadmap: GeneratedRoadmap;
   feedback: GeneratedFeedback;
 }
@@ -30,16 +38,19 @@ export class GeminiQueueService implements OnModuleInit, OnModuleDestroy {
   private queue!: Queue<GeminiJobData>;
   private events!: QueueEvents;
 
-  constructor(private readonly cfg: GeminiConfig) {}
+  constructor(
+    private readonly cfg: GeminiConfig,
+    private readonly quota: GeminiQuotaService,
+  ) {}
 
   async onModuleInit() {
     const connection = redisConnection(this.cfg.redisUrl);
     this.queue = new Queue<GeminiJobData>(GEMINI_QUEUE, {
       connection,
       defaultJobOptions: {
-        // Lỗi tạm thời đã được GeminiService retry; ở đây chỉ thêm 1 lần dự phòng.
-        attempts: 2,
-        backoff: { type: 'exponential', delay: 5_000 },
+        // GeminiService đã retry lỗi tạm thời, 503 và 429 được worker đưa về hàng đợi (không tốn attempts).
+        // attempts > 1 sẽ nhân số request lên (từng gây 4 × 2 = 8 call cho 1 job), nên chỉ để 1.
+        attempts: 1,
         removeOnComplete: { age: 3600, count: 500 },
         removeOnFail: { age: 24 * 3600, count: 500 },
       },
@@ -57,15 +68,26 @@ export class GeminiQueueService implements OnModuleInit, OnModuleDestroy {
   async run<K extends GeminiKind>(
     kind: K,
     prompt: string,
-    opts: { synthetic?: boolean } = {},
+    opts: { synthetic?: boolean; file?: GeminiFileRef } = {},
   ): Promise<GeminiResultMap[K]> {
     const synthetic = opts.synthetic ?? false;
     if (!synthetic && this.cfg.tier === 'free' && !this.cfg.allowRealContent) {
       throw new GeminiDataPolicyError();
     }
     if (!GEMINI_TASKS[kind]) throw new Error(`Kind không hợp lệ: ${kind}`);
-    const job = await this.queue.add(kind, { kind, prompt, synthetic });
-    return (await job.waitUntilFinished(this.events, this.cfg.jobWaitMs)) as GeminiResultMap[K];
+    // Hết hạn mức ngày => báo ngay kèm giờ reset thay vì để job nằm chờ.
+    await this.quota.assertAnyAvailable();
+    const job = await this.queue.add(kind, { kind, prompt, synthetic, file: opts.file });
+    try {
+      return (await job.waitUntilFinished(this.events, this.cfg.jobWaitMs)) as GeminiResultMap[K];
+    } catch (err) {
+      // Hết thời gian chờ mà job chưa chạy: gỡ khỏi hàng đợi để không thành job mồ côi tốn quota sau này.
+      const state = await job.getState().catch(() => 'unknown');
+      if (state === 'waiting' || state === 'delayed' || state === 'prioritized') {
+        await job.remove().catch(() => undefined);
+      }
+      throw err;
+    }
   }
 
   async counts() {

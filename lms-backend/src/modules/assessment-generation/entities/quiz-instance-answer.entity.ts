@@ -6,6 +6,7 @@ import {
   ManyToOne,
   JoinColumn,
   Unique,
+  Index,
 } from 'typeorm';
 import { QuizInstanceQuestion } from './quiz-instance-question.entity.js';
 import { QuestionOption } from './question-option.entity.js';
@@ -14,6 +15,7 @@ import { Student } from '../../user/entities/student.entity.js';
 /** = "attempt" trong báo cáo. Mỗi câu được phát có tối đa một câu trả lời. */
 @Entity('quiz_instance_answers')
 @Unique('uq_answer_question_student', ['questionId', 'studentId'])
+@Index('idx_answer_student_answered', ['studentId', 'answeredAt'])
 export class QuizInstanceAnswer {
   @PrimaryGeneratedColumn('uuid')
   readonly id: string;

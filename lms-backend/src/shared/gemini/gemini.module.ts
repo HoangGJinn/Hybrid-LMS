@@ -4,6 +4,7 @@ import { GeminiCallLog } from './entities/gemini-call-log.entity.js';
 import { GeminiAdminController, GeminiDisabledController } from './gemini-admin.controller.js';
 import { GeminiMetricsStore } from './gemini-metrics.store.js';
 import { GeminiQueueService } from './gemini-queue.service.js';
+import { GeminiQuotaService } from './gemini-quota.service.js';
 import { GeminiConfig } from './gemini.config.js';
 import { GeminiService } from './gemini.service.js';
 import { GeminiWorker } from './gemini.worker.js';
@@ -18,9 +19,11 @@ export class GeminiModule {
     }
     return {
       module: GeminiModule,
+      // Global để các module nghiệp vụ inject GeminiService/GeminiQueueService mà không import lại.
+      global: true,
       imports: [TypeOrmModule.forFeature([GeminiCallLog])],
       controllers: [GeminiAdminController],
-      providers: [GeminiConfig, GeminiMetricsStore, GeminiService, GeminiQueueService, GeminiWorker],
+      providers: [GeminiConfig, GeminiMetricsStore, GeminiQuotaService, GeminiService, GeminiQueueService, GeminiWorker],
       exports: [GeminiQueueService, GeminiService],
     };
   }

@@ -26,9 +26,15 @@ import { StudentDashboardController } from './controllers/student-dashboard.cont
 import { SubjectController } from './controllers/subject.controller.js';
 import { SemesterController } from './controllers/semester.controller.js';
 import { AcademicExportController } from './controllers/academic-export.controller.js';
+import {
+  ClassAnalyticsController,
+  LecturerAnalyticsController,
+} from './controllers/lecturer-analytics.controller.js';
 import { AcademicFacade } from './facades/academic.facade.js';
 import { LecturerDashboardRepository } from './repositories/lecturer-dashboard.repository.js';
 import { LecturerDashboardService } from './services/lecturer-dashboard.service.js';
+import { LecturerAnalyticsRepository } from './repositories/lecturer-analytics.repository.js';
+import { LecturerAnalyticsService } from './services/lecturer-analytics.service.js';
 import { StudentDashboardRepository } from './repositories/student-dashboard.repository.js';
 import { StudentDashboardService } from './services/student-dashboard.service.js';
 import { UserModule } from '../user/user.module.js';
@@ -41,6 +47,8 @@ import { UserModule } from '../user/user.module.js';
   controllers: [
     ClassController,
     LecturerDashboardController,
+    LecturerAnalyticsController,
+    ClassAnalyticsController,
     ParticipantController,
     StudentDashboardController,
     SubjectController,
@@ -53,6 +61,7 @@ import { UserModule } from '../user/user.module.js';
     SubjectRepository,
     SemesterRepository,
     LecturerDashboardRepository,
+    LecturerAnalyticsRepository,
     StudentDashboardRepository,
     ClassAccessPolicy,
     ClassService,
@@ -66,6 +75,7 @@ import { UserModule } from '../user/user.module.js';
     SubjectService,
     SemesterService,
     LecturerDashboardService,
+    LecturerAnalyticsService,
     StudentDashboardService,
     AcademicFacade,
   ],
