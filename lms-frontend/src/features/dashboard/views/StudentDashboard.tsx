@@ -310,9 +310,9 @@ const StudentDashboard = () => {
                   </div>
                 </div>
 
-                <div className="lg:col-span-4">
-                  <section className="flex h-full min-w-0 flex-col rounded-[5px] border bg-card">
-                    <header className="flex min-h-[45px] items-center justify-between gap-2 border-b px-4 py-2.5">
+                <div className="min-w-0 lg:relative lg:col-span-4">
+                  <section className="flex h-full min-w-0 flex-col overflow-hidden rounded-[5px] border bg-card max-h-72 lg:max-h-none lg:absolute lg:inset-0">
+                    <header className="flex min-h-[45px] shrink-0 items-center justify-between gap-2 border-b px-4 py-2.5">
                       <h2 className="m-0 text-sm font-semibold">
                         Needs attention
                       </h2>
@@ -327,7 +327,7 @@ const StudentDashboard = () => {
                           : '0 issues'}
                       </span>
                     </header>
-                    <div className="flex-1 overflow-y-auto p-4">
+                    <div className="dashboard-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
                       <ul className="m-0 -my-2 divide-y p-0">
                         {attention.map((item) => {
                           const { visible, moreCount } = sliceAttentionClasses(
@@ -347,7 +347,7 @@ const StudentDashboard = () => {
                               />
                               <span
                                 className={cn(
-                                  'min-w-0 flex-1 text-[13px]',
+                                  'min-w-0 flex-1 break-words text-[13px]',
                                   item.severity === 'ok' &&
                                     'text-muted-foreground',
                                 )}
@@ -390,15 +390,15 @@ const StudentDashboard = () => {
               </section>
 
               {/* Row 2: Enrolled courses (7 col, bordered) + Deadlines & exams queue (5 col, flat) */}
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <section className="flex flex-col rounded-[5px] border bg-card lg:col-span-7">
-                  <header className="flex min-h-[45px] items-center justify-between gap-2 border-b px-4 py-2.5">
+              <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+                <section className="flex min-w-0 flex-col overflow-hidden rounded-[5px] border bg-card lg:col-span-7">
+                  <header className="flex min-h-[45px] shrink-0 items-center justify-between gap-2 border-b px-4 py-2.5">
                     <h2 className="m-0 text-sm font-semibold">
                       Enrolled courses ({courses.length})
                     </h2>
                     <Link
                       to="/student/courses"
-                      className="text-xs font-medium text-brand no-underline hover:underline"
+                      className="shrink-0 text-xs font-medium text-brand no-underline hover:underline"
                     >
                       All courses
                     </Link>
@@ -408,11 +408,11 @@ const StudentDashboard = () => {
                       0 enrolled courses this semester.
                     </p>
                   ) : (
-                    <ul className="m-0 divide-y p-0">
+                    <ul className="dashboard-scroll m-0 max-h-[380px] divide-y overflow-y-auto overflow-x-hidden p-0">
                       {courses.map((c) => (
                         <li
                           key={c.id}
-                          className="flex list-none flex-wrap items-center justify-between gap-3.5 px-4 py-3"
+                          className="flex list-none items-center justify-between gap-3.5 px-4 py-3"
                         >
                           <div className="flex min-w-0 flex-1 items-center gap-3.5">
                             <CourseCover
@@ -424,19 +424,20 @@ const StudentDashboard = () => {
                               className="h-10 w-14 shrink-0 rounded-[4px]"
                             />
                             <div className="min-w-0 flex-1">
-                              <div className="flex items-baseline gap-2">
-                                <span className="font-mono text-xs text-muted-foreground">
+                              <div className="flex min-w-0 items-baseline gap-2">
+                                <span className="shrink-0 font-mono text-xs text-muted-foreground">
                                   {c.code}
                                 </span>
                                 <Link
                                   to={`/student/courses/${c.id}`}
-                                  className="truncate text-[13px] font-medium text-foreground no-underline hover:text-brand hover:underline"
+                                  title={c.name}
+                                  className="min-w-0 truncate text-[13px] font-medium text-foreground no-underline hover:text-brand hover:underline"
                                 >
                                   {c.name}
                                 </Link>
                               </div>
                               <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
-                                <span>
+                                <span className="max-w-full truncate">
                                   {c.lecturerName}, {c.semesterCode}
                                 </span>
                                 {c.averageScore !== null && (
@@ -490,10 +491,10 @@ const StudentDashboard = () => {
                   )}
                 </section>
 
-                <section className="lg:col-span-5">
-                  <header className="flex min-h-[45px] flex-wrap items-center justify-between gap-2 border-b pb-2.5">
+                <section className="flex min-w-0 flex-col lg:col-span-5">
+                  <header className="flex min-h-[45px] shrink-0 flex-wrap items-center justify-between gap-2 border-b pb-2.5">
                     <h2 className="m-0 text-sm font-semibold">
-                      Deadlines & exams queue
+                      Deadlines & exams queue ({filteredWork.length})
                     </h2>
                     <div
                       role="group"
@@ -523,17 +524,17 @@ const StudentDashboard = () => {
                       0 upcoming exams or open assignments matching this filter.
                     </p>
                   ) : (
-                    <ul className="m-0 divide-y p-0">
-                      {filteredWork.slice(0, 7).map((item) => (
+                    <ul className="dashboard-scroll m-0 max-h-[380px] divide-y overflow-y-auto overflow-x-hidden p-0 pr-1">
+                      {filteredWork.map((item) => (
                         <li
                           key={`${item.type}:${item.id}`}
                           className="list-none py-0.5"
                         >
                           <Link
                             to={item.link}
-                            className="-mx-2 flex items-center justify-between gap-3 rounded-[4px] px-2 py-2 text-[13px] text-foreground no-underline transition-colors hover:bg-muted/70"
+                            className="flex items-center justify-between gap-3 rounded-[4px] px-2 py-2 text-[13px] text-foreground no-underline transition-colors hover:bg-muted/70"
                           >
-                            <div className="flex min-w-0 items-center gap-2.5">
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5">
                               <span
                                 aria-label={item.status}
                                 className={cn(
@@ -541,8 +542,11 @@ const StudentDashboard = () => {
                                   WORK_DOT[item.status],
                                 )}
                               />
-                              <div className="min-w-0">
-                                <span className="block truncate font-medium">
+                              <div className="min-w-0 flex-1">
+                                <span
+                                  title={item.title}
+                                  className="block truncate font-medium"
+                                >
                                   {item.title}
                                 </span>
                                 <p className="m-0 truncate text-xs text-muted-foreground">
@@ -588,8 +592,8 @@ const StudentDashboard = () => {
               </div>
 
               {/* Row 3: Study activity trend (7 col, bordered) + Recent grades & feedback (5 col, flat) */}
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="lg:col-span-7">
+              <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+                <div className="min-w-0 lg:col-span-7">
                   <StudentStudyTrendCard
                     trend={studyTrend}
                     days={trendDays}
@@ -597,60 +601,67 @@ const StudentDashboard = () => {
                   />
                 </div>
 
-                <section className="lg:col-span-5">
-                  <header className="flex min-h-[45px] items-center justify-between gap-2 border-b pb-2.5">
-                    <h2 className="m-0 text-sm font-semibold">
-                      Recent grades & feedback
-                    </h2>
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {recentGrades.length} latest
-                    </span>
-                  </header>
-                  {recentGrades.length === 0 ? (
-                    <p className="m-0 py-6 text-[13px] text-muted-foreground">
-                      0 graded assignments or exam results yet.
-                    </p>
-                  ) : (
-                    <ul className="m-0 divide-y p-0">
-                      {recentGrades.map((item) => (
-                        <li key={item.id} className="list-none py-0.5">
-                          <Link
-                            to={item.link}
-                            className="-mx-2 flex items-start justify-between gap-3 rounded-[4px] px-2 py-2 text-[13px] text-foreground no-underline transition-colors hover:bg-muted/70"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-baseline gap-2">
-                                <span className="truncate font-medium">
-                                  {item.title}
-                                </span>
-                                <span className="font-mono text-xs text-muted-foreground">
-                                  {item.classCode}
-                                </span>
-                              </div>
-                              <p className="m-0 mt-0.5 truncate text-xs text-muted-foreground">
-                                {item.type === 'EXAM' ? 'Exam' : 'Assignment'},{' '}
-                                {formatDate(item.gradedAt)}
-                              </p>
-                              {item.comment && (
-                                <p className="m-0 mt-1.5 line-clamp-1 border-l-2 border-border pl-2.5 text-xs text-muted-foreground">
-                                  {item.comment}
-                                </p>
-                              )}
-                            </div>
-                            <span
-                              className={cn(
-                                'shrink-0 rounded-[4px] bg-muted/70 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums',
-                                scoreToneClass(item.score),
-                              )}
+                <div className="min-w-0 lg:relative lg:col-span-5">
+                  <section className="flex h-full min-w-0 flex-col max-h-[320px] lg:max-h-none lg:absolute lg:inset-0">
+                    <header className="flex min-h-[45px] shrink-0 items-center justify-between gap-2 border-b pb-2.5">
+                      <h2 className="m-0 text-sm font-semibold">
+                        Recent grades & feedback
+                      </h2>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {recentGrades.length > 5
+                          ? `5 of ${recentGrades.length}`
+                          : `${recentGrades.length} latest`}
+                      </span>
+                    </header>
+                    {recentGrades.length === 0 ? (
+                      <p className="m-0 py-6 text-[13px] text-muted-foreground">
+                        0 graded assignments or exam results yet.
+                      </p>
+                    ) : (
+                      <ul className="dashboard-scroll m-0 min-h-0 flex-1 divide-y overflow-y-auto overflow-x-hidden p-0 pr-1">
+                        {recentGrades.slice(0, 5).map((item) => (
+                          <li key={item.id} className="list-none py-0.5">
+                            <Link
+                              to={item.link}
+                              className="flex items-start justify-between gap-3 rounded-[4px] px-2 py-2 text-[13px] text-foreground no-underline transition-colors hover:bg-muted/70"
                             >
-                              {item.score.toFixed(1)}/10
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex min-w-0 items-baseline gap-2">
+                                  <span
+                                    title={item.title}
+                                    className="min-w-0 truncate font-medium"
+                                  >
+                                    {item.title}
+                                  </span>
+                                  <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                                    {item.classCode}
+                                  </span>
+                                </div>
+                                <p className="m-0 mt-0.5 truncate text-xs text-muted-foreground">
+                                  {item.type === 'EXAM' ? 'Exam' : 'Assignment'},{' '}
+                                  {formatDate(item.gradedAt)}
+                                </p>
+                                {item.comment && (
+                                  <p className="m-0 mt-1.5 line-clamp-1 break-words border-l-2 border-border pl-2.5 text-xs text-muted-foreground">
+                                    {item.comment}
+                                  </p>
+                                )}
+                              </div>
+                              <span
+                                className={cn(
+                                  'shrink-0 rounded-[4px] bg-muted/70 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums',
+                                  scoreToneClass(item.score),
+                                )}
+                              >
+                                {item.score.toFixed(1)}/10
+                              </span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                </div>
               </div>
 
               {/* Row 4: Topics needing review (7 col, flat) + Zalo notifications (5 col) */}

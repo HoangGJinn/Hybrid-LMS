@@ -16,6 +16,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'src/**/*.spec.{ts,tsx}'],
+    exclude: ['src/**/*.integration.test.{ts,tsx}', 'node_modules/**', 'dist/**'],
     coverage: {
       provider: 'v8',
       // 'lcov' là định dạng SonarQube đọc được để hiển thị % coverage trên dashboard

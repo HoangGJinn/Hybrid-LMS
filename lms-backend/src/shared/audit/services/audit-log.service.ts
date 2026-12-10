@@ -90,6 +90,8 @@ export class AuditLogService {
       const ctx = getAuditContext();
       const actor = await this.resolveActorFields(input.actor ?? ctx?.actor);
 
+      const result = input.result ?? AuditResult.SUCCESS;
+
       await this.auditRepo.insert({
         actorId: actor.actorId,
         actorEmail: actor.actorEmail,
@@ -97,7 +99,7 @@ export class AuditLogService {
         actorRole: actor.actorRole,
         category: input.category,
         action: input.action,
-        result: input.result ?? AuditResult.SUCCESS,
+        result,
         entityType: input.entityType,
         entityId: input.entityId ?? null,
         entityLabel: input.entityLabel?.slice(0, 255) ?? null,
@@ -110,6 +112,10 @@ export class AuditLogService {
         userAgent: ctx?.userAgent ?? null,
         requestId: ctx?.requestId ?? null,
       });
+
+      this.logger.log(
+        `[AUDIT] ${input.category}.${input.action} (${result}) entity=${input.entityType}:${input.entityId ?? '-'} role=${actor.actorRole ?? 'ANON'} req=${ctx?.requestId ?? '-'}`,
+      );
     } catch (error) {
       this.logger.error('Failed to write audit log entry', error as Error);
     }

@@ -302,19 +302,21 @@ pnpm test:e2e
                        ├─ Gitleaks (Secret scan — soft detect)
                        ├─ Trivy FS (vuln, secret, misconfig — soft detect)
                        └─ Job Summary + Artifact: ci-security-reports
-                                           │ needs: security (chỉ push vào master)
+                                           │ needs: security (chỉ push vào master hoặc tag v*.*.*)
                                            ▼
                        [ 5. Package (`package`) ]
-                       └─ Docker build BE ──▶ Trivy Image Scan (soft detect,
-                          artifact cd-backend-trivy-image-report) ──▶ Push GHCR
-                                           │ needs: package (chỉ push vào master)
+                       └─ Docker build BE (:vX.Y.Z, :sha, :latest) ──▶ Trivy Image Scan
+                          (artifact cd-backend-trivy-image-report) ──▶ Push GHCR
+                                           │ needs: package (chỉ push vào master hoặc tag v*.*.*)
                ┌───────────────────────────┼───────────────────────────┐
                ▼                           ▼                           ▼
   [ 6a. Deploy Backend ]     [ 6b. Deploy Frontend ]       [ 6c. Deploy Admin ]
-  (EC2 Docker Compose)       (S3 & CloudFront)             (S3 & CloudFront)
+  (EC2 + /api/health +       (S3 & CloudFront)             (S3 & CloudFront)
+   Auto-Rollback)
 ```
 
-* **Triggers tự động:** Kích hoạt ngay khi có commit push hoặc khi mở Pull Request vào `master` và `develop` (chặng `5` và `6a/6b/6c` chỉ chạy khi push vào `master`).
+* **Triggers tự động:** Kích hoạt ngay khi có commit push hoặc khi mở Pull Request vào `master`, `develop`, hoặc khi đẩy tag phát hành SemVer `v*.*.*` (chặng `5` và `6a/6b/6c` chỉ chạy khi push vào `master` hoặc tag `v*.*.*`).
+* **Versioning & Rollback:** Chặng `6a` kiểm tra `/api/health` ngay sau khi deploy và tự động rollback về container trước đó nếu lỗi; ngoài ra hỗ trợ rollback thủ công 1-click về bất kỳ Git tag/SHA nào thông qua `.github/workflows/rollback.yml` (`workflow_dispatch`).
 * **Chế độ Soft Detect & Lưu Log:** Chặng `4. Security & Dependency Scan` và bước `Scan Docker image (Trivy)` ở chặng `5. Package (Docker & Image Scan)` ghi kết quả trực tiếp vào Job Summary và lưu trữ báo cáo 30 ngày dưới dạng GitHub Actions Artifacts (`ci-security-reports`, `cd-backend-trivy-image-report`) mà không làm gián đoạn flow.
 * **Khóa cứng qua Ruleset:** Trong GitHub Branch Ruleset, mục **"Require status checks to pass before merging"** bắt buộc 4 checks CI sau phải Pass thì nút Merge mới mở:
   1. `1. Lint & Static Analysis`

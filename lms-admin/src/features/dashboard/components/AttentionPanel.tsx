@@ -22,8 +22,8 @@ export const AttentionPanel = ({
 
   return (
     <Panel
-      className="h-full"
-      bodyClassName="overflow-y-auto"
+      className="h-full overflow-hidden max-h-72 lg:max-h-none lg:absolute lg:inset-0"
+      bodyClassName="dashboard-scroll min-h-0 overflow-y-auto overflow-x-hidden"
       title="Needs attention"
       aside={
         <span

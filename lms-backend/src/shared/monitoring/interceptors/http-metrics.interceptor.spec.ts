@@ -1,8 +1,9 @@
 import { EventEmitter } from 'node:events';
-import type { CallHandler, ExecutionContext } from '@nestjs/common';
+import { Logger, type CallHandler, type ExecutionContext } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { of } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { runWithAuditContext } from '../../audit/context/audit-context.js';
 import { HttpMetricsStore } from '../services/http-metrics.store.js';
 import { HttpMetricsInterceptor } from './http-metrics.interceptor.js';
 
@@ -103,5 +104,43 @@ describe('HttpMetricsInterceptor', () => {
     res.emit('close');
     expect(store.getInFlight()).toBe(0);
     expect(store.getTrafficSummary().totalRequests60m).toBe(0);
+  });
+
+  it('includes requestId from AuditContext in notable HTTP logs', () => {
+    const logSpy = vi
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => undefined);
+    const req = {
+      method: 'POST',
+      baseUrl: '/api/exams',
+      route: { path: '/:id/submit' },
+      originalUrl: '/api/exams/123/submit',
+    } as unknown as Request;
+    const res = new EventEmitter() as unknown as Response & EventEmitter;
+    res.statusCode = 201;
+
+    const ctx = {
+      getType: () => 'http',
+      switchToHttp: () => ({
+        getRequest: () => req,
+        getResponse: () => res,
+      }),
+    } as unknown as ExecutionContext;
+
+    try {
+      runWithAuditContext(
+        { requestId: 'req-42', ipAddress: null, userAgent: null },
+        () => {
+          interceptor.intercept(ctx, { handle: () => of('ok') });
+          res.emit('finish');
+        },
+      );
+
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.stringMatching(/^\[HTTP\] POST \/api\/exams\/:id\/submit -> 201 \(\d+ms\) req=req-42$/),
+      );
+    } finally {
+      logSpy.mockRestore();
+    }
   });
 });

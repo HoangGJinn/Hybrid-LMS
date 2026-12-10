@@ -8,13 +8,15 @@ test.describe('Authentication & Navigation Flow', () => {
     await expect(page).toHaveTitle(/LMS|Hybrid/i)
   })
 
-  test('should render email and password inputs on login page', async ({ page }) => {
+  test('should render username, password inputs and submit button on login page', async ({ page }) => {
     await page.goto('/login')
 
-    const emailInput = page.locator('input[type="email"]')
-    const passwordInput = page.locator('input[type="password"]')
+    const usernameInput = page.locator('#username')
+    const passwordInput = page.locator('#password')
+    const submitButton = page.getByRole('button', { name: /sign in/i })
 
-    await expect(emailInput).toBeVisible()
+    await expect(usernameInput).toBeVisible()
     await expect(passwordInput).toBeVisible()
+    await expect(submitButton).toBeVisible()
   })
 })

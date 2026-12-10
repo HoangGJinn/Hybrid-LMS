@@ -5,6 +5,8 @@ on:
     branches:
       - master
       - develop
+    tags:
+      - 'v*.*.*'
   pull_request:
     branches:
       - master
@@ -12,7 +14,7 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' && !startsWith(github.ref, 'refs/tags/v') }}
 
 env:
   REGISTRY: ghcr.io
@@ -124,7 +126,7 @@ jobs:
           pnpm build
 
   test:
-    name: 3. Test
+    name: 3a. Unit Test
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -167,9 +169,113 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm test
 
+  api-test:
+    name: 3b. Backend API Test (PostgreSQL)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hybrid_lms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: lms-backend/pnpm-lock.yaml
+
+      - name: Install Backend dependencies
+        working-directory: lms-backend
+        run: pnpm install --frozen-lockfile
+
+      - name: Run Backend API Tests (Supertest + PostgreSQL)
+        working-directory: lms-backend
+        env:
+          NODE_ENV: test
+          PORT: 9595
+          FRONTEND_URL: http://localhost:3000
+          ADMIN_URL: http://localhost:3001
+          DATABASE_HOST: localhost
+          DATABASE_PORT: 5432
+          DATABASE_USER: postgres
+          DATABASE_PASSWORD: postgres
+          DATABASE_NAME: hybrid_lms_test
+          DATABASE_CA_PATH: __disabled__
+          JWT_SECRET: ci-api-test-jwt-secret-change-not-needed
+          ACCESS_TOKEN_TTL: 1800
+          REFRESH_TOKEN_TTL: 1209600000
+          REFRESH_COOKIE_SAME_SITE: lax
+          GOOGLE_CLIENT_ID: ci-test-google-client-id
+          ADMIN_EMAILS: admin@school.edu.vn
+          AWS_REGION: ap-southeast-1
+          S3_BUCKET_NAME: ci-test-bucket
+          S3_DOWNLOAD_URL_TTL: 900
+          S3_UPLOAD_URL_TTL: 600
+        run: pnpm test:e2e
+
+  integration-test:
+    name: 3c. Integration Test (BE + FE)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: |
+            lms-backend/pnpm-lock.yaml
+            lms-frontend/pnpm-lock.yaml
+
+      - name: Install & Integration Test Backend
+        working-directory: lms-backend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test:integration
+
+      - name: Install & Integration Test Frontend
+        working-directory: lms-frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm test:integration
+
   security:
     name: 4. Security & Dependency Scan
-    needs: test
+    needs: [test, api-test, integration-test]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -208,7 +314,12 @@ jobs:
           fi
 
       - name: Dependency, Secret & Misconfig Scan (Trivy FS)
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: 'public.ecr.aws/aquasecurity/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2'
+          TRIVY_JAVA_DB_REPOSITORY: 'public.ecr.aws/aquasecurity/trivy-java-db:1,ghcr.io/aquasecurity/trivy-java-db:1,mirror.gcr.io/aquasec/trivy-java-db:1'
+          TRIVY_CHECKS_BUNDLE_REPOSITORY: 'public.ecr.aws/aquasecurity/trivy-checks:1'
         with:
           scan-type: 'fs'
           scan-ref: '.'
@@ -262,8 +373,10 @@ jobs:
   package:
     name: 5. Package (Docker & Image Scan)
     needs: security
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.release.outputs.image_tag }}
     permissions:
       contents: read
       packages: write
@@ -271,6 +384,15 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Determine release image tag
+        id: release
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "image_tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "image_tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set lowercase image name
         run: echo "IMAGE_NAME=${GITHUB_REPOSITORY,,}-backend" >> $GITHUB_ENV
@@ -288,8 +410,9 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=raw,value=latest
-            type=sha,format=short
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v') }}
+            type=semver,pattern={{raw}}
+            type=sha,format=short,prefix=
 
       - name: Prepare security reports directory
         run: mkdir -p security-reports
@@ -304,10 +427,14 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
 
       - name: Scan Docker image (Trivy)
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: 'public.ecr.aws/aquasecurity/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2'
+          TRIVY_JAVA_DB_REPOSITORY: 'public.ecr.aws/aquasecurity/trivy-java-db:1,ghcr.io/aquasecurity/trivy-java-db:1,mirror.gcr.io/aquasec/trivy-java-db:1'
         with:
           scan-type: 'image'
-          image-ref: '${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest'
+          image-ref: '${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.release.outputs.image_tag }}'
           scanners: 'vuln,secret'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
@@ -359,7 +486,7 @@ jobs:
   deploy-backend:
     name: 6a. Deploy Backend (EC2)
     needs: package
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -372,21 +499,52 @@ jobs:
           username: ${{ vars.EC2_USERNAME }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
+            set -e
             cd ~/hybrid-lms
 
-            # Cập nhật image mới nhất từ GHCR
-            docker compose pull backend
+            TARGET_TAG="${{ needs.package.outputs.image_tag }}"
+            PREV_IMAGE_ID=$(docker inspect --format='{{.Image}}' lms-backend 2>/dev/null || true)
 
-            # Khởi động lại container (chỉ tạo lại khi image thay đổi)
-            docker compose up -d backend
+            echo "Deploying backend image tag: ${TARGET_TAG}"
+            IMAGE_TAG="${TARGET_TAG}" docker compose pull backend
 
-            # Dọn dẹp các image cũ không còn sử dụng để tránh đầy ổ 30GB
+            START_OK=1
+            if ! IMAGE_TAG="${TARGET_TAG}" docker compose up -d backend; then
+              START_OK=0
+              echo "docker compose up failed for ${TARGET_TAG}."
+            fi
+
+            HEALTHY=0
+            if [ "$START_OK" -eq 1 ]; then
+              for i in $(seq 1 10); do
+                if curl -fsS http://127.0.0.1:9595/api/health >/dev/null; then
+                  HEALTHY=1
+                  break
+                fi
+                echo "Waiting for /api/health (attempt ${i}/10)..."
+                sleep 3
+              done
+            fi
+
+            if [ "$START_OK" -ne 1 ] || [ "$HEALTHY" -ne 1 ]; then
+              echo "Post-deploy health check failed. Logs:"
+              docker logs --tail 50 lms-backend || true
+              if [ -n "$PREV_IMAGE_ID" ]; then
+                echo "Auto-rolling back to previous image: ${PREV_IMAGE_ID}"
+                docker tag "$PREV_IMAGE_ID" ghcr.io/hoanggjinn/hybrid-lms-backend:rollback-prev
+                IMAGE_TAG="rollback-prev" docker compose up -d backend
+              fi
+              exit 1
+            fi
+
+            echo "${TARGET_TAG}" > .last_deployed_tag
+            echo "Health check passed for ${TARGET_TAG}."
             docker image prune -f
 
   deploy-frontend:
     name: 6b. Deploy Frontend (S3 & CloudFront)
     needs: package
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -437,7 +595,7 @@ jobs:
   deploy-admin:
     name: 6c. Deploy Admin (S3 & CloudFront)
     needs: package
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
       contents: read

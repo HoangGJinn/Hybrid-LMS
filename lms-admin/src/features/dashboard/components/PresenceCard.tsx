@@ -27,7 +27,8 @@ export const PresenceCard = ({ traffic }: { traffic: TrafficOverviewStats }) => 
   return (
     <Panel
       variant="flat"
-      className="h-full"
+      className="h-full max-h-80 lg:max-h-none lg:absolute lg:inset-0"
+      bodyClassName="min-h-0 overflow-hidden"
       title={
         <span className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-success" />
@@ -51,7 +52,7 @@ export const PresenceCard = ({ traffic }: { traffic: TrafficOverviewStats }) => 
           0 active users in the last 5 minutes.
         </p>
       ) : (
-        <ul className="m-0 max-h-72 divide-y overflow-y-auto p-0">
+        <ul className="dashboard-scroll m-0 min-h-0 flex-1 divide-y overflow-y-auto overflow-x-hidden p-0 pr-1.5">
           {users.map((user) => (
             <li
               key={user.id}

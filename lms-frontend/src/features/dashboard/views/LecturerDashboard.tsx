@@ -240,9 +240,9 @@ const LecturerDashboard = () => {
                   </div>
                 </div>
 
-                <div className="lg:col-span-4">
-                  <section className="flex h-full min-w-0 flex-col rounded-[5px] border bg-card">
-                    <header className="flex min-h-[45px] items-center justify-between gap-2 border-b px-4 py-2.5">
+                <div className="min-w-0 lg:relative lg:col-span-4">
+                  <section className="flex h-full min-w-0 flex-col overflow-hidden rounded-[5px] border bg-card max-h-72 lg:max-h-none lg:absolute lg:inset-0">
+                    <header className="flex min-h-[45px] shrink-0 items-center justify-between gap-2 border-b px-4 py-2.5">
                       <h2 className="m-0 text-sm font-semibold">
                         Needs attention
                       </h2>
@@ -257,7 +257,7 @@ const LecturerDashboard = () => {
                           : '0 issues'}
                       </span>
                     </header>
-                    <div className="flex-1 overflow-y-auto p-4">
+                    <div className="dashboard-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4">
                       <ul className="m-0 -my-2 divide-y p-0">
                         {attentionChecks.map((check) => (
                           <li
@@ -273,7 +273,7 @@ const LecturerDashboard = () => {
                             />
                             <span
                               className={cn(
-                                'min-w-0 flex-1 text-[13px]',
+                                'min-w-0 flex-1 break-words text-[13px]',
                                 check.severity === 'ok' &&
                                   'text-muted-foreground',
                               )}
@@ -315,127 +315,133 @@ const LecturerDashboard = () => {
               </section>
 
               {/* Row 2: Submissions vs graded trend (7 col) + Upcoming schedule (5 col, flat) */}
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="lg:col-span-7">
+              <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+                <div className="min-w-0 lg:col-span-7">
                   <LecturerSubmissionTrendCard
                     points={trends.submissionsByDay}
                     days={trendDays}
                     onDaysChange={setTrendDays}
                   />
                 </div>
-                <section className="lg:col-span-5">
-                  <header className="flex min-h-[45px] items-center justify-between gap-2 border-b pb-2.5">
-                    <h2 className="m-0 text-sm font-semibold">
-                      Upcoming 7 days
-                    </h2>
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {upcomingEvents.length} scheduled
-                    </span>
-                  </header>
-                  {upcomingEvents.length === 0 ? (
-                    <p className="m-0 py-6 text-[13px] text-muted-foreground">
-                      0 exams or assignment deadlines in the next 7 days.
-                    </p>
-                  ) : (
-                    <ul className="m-0 divide-y p-0">
-                      {upcomingEvents.map((ev) => {
-                        const targetUrl =
-                          ev.kind === 'exam'
-                            ? `/lecturer/classes/${ev.classId}/exams/${ev.sourceId}`
-                            : `/lecturer/classes/${ev.classId}/assignments/${ev.sourceId}`;
-                        return (
-                          <li key={ev.id} className="list-none py-0.5">
-                            <Link
-                              to={targetUrl}
-                              className="-mx-2 flex items-center justify-between gap-3 rounded-[4px] px-2 py-2 text-[13px] text-foreground no-underline transition-colors hover:bg-muted/70"
-                            >
-                              <div className="flex min-w-0 items-center gap-2.5">
-                                <span
-                                  aria-label={ev.kind}
-                                  className={cn(
-                                    'h-2 w-2 shrink-0 rounded-full',
-                                    ev.isLive && ev.kind === 'exam'
-                                      ? 'bg-warning'
-                                      : ev.kind === 'exam'
-                                        ? 'bg-warning/70'
-                                        : 'bg-brand',
-                                  )}
-                                />
-                                <div className="min-w-0">
-                                  <span className="block truncate font-medium">
-                                    {ev.title}
-                                  </span>
-                                  <p className="m-0 truncate text-xs text-muted-foreground">
-                                    <span className="font-mono">
-                                      {ev.classCode}
+                <div className="min-w-0 lg:relative lg:col-span-5">
+                  <section className="flex h-full min-w-0 flex-col max-h-[320px] lg:max-h-none lg:absolute lg:inset-0">
+                    <header className="flex min-h-[45px] shrink-0 items-center justify-between gap-2 border-b pb-2.5">
+                      <h2 className="m-0 text-sm font-semibold">
+                        Upcoming 7 days
+                      </h2>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {upcomingEvents.length} scheduled
+                      </span>
+                    </header>
+                    {upcomingEvents.length === 0 ? (
+                      <p className="m-0 py-6 text-[13px] text-muted-foreground">
+                        0 exams or assignment deadlines in the next 7 days.
+                      </p>
+                    ) : (
+                      <ul className="dashboard-scroll m-0 min-h-0 flex-1 divide-y overflow-y-auto overflow-x-hidden p-0 pr-1">
+                        {upcomingEvents.map((ev) => {
+                          const targetUrl =
+                            ev.kind === 'exam'
+                              ? `/lecturer/classes/${ev.classId}/exams/${ev.sourceId}`
+                              : `/lecturer/classes/${ev.classId}/assignments/${ev.sourceId}`;
+                          return (
+                            <li key={ev.id} className="list-none py-0.5">
+                              <Link
+                                to={targetUrl}
+                                className="flex items-center justify-between gap-3 rounded-[4px] px-2 py-2 text-[13px] text-foreground no-underline transition-colors hover:bg-muted/70"
+                              >
+                                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                                  <span
+                                    aria-label={ev.kind}
+                                    className={cn(
+                                      'h-2 w-2 shrink-0 rounded-full',
+                                      ev.isLive && ev.kind === 'exam'
+                                        ? 'bg-warning'
+                                        : ev.kind === 'exam'
+                                          ? 'bg-warning/70'
+                                          : 'bg-brand',
+                                    )}
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <span
+                                      title={ev.title}
+                                      className="block truncate font-medium"
+                                    >
+                                      {ev.title}
                                     </span>
-                                    {ev.kind === 'exam'
-                                      ? ev.durationMinutes
-                                        ? `, Exam (${ev.durationMinutes}m)`
-                                        : ', Exam'
-                                      : ', Assignment'}
-                                  </p>
+                                    <p className="m-0 truncate text-xs text-muted-foreground">
+                                      <span className="font-mono">
+                                        {ev.classCode}
+                                      </span>
+                                      {ev.kind === 'exam'
+                                        ? ev.durationMinutes
+                                          ? `, Exam (${ev.durationMinutes}m)`
+                                          : ', Exam'
+                                        : ', Assignment'}
+                                    </p>
+                                  </div>
                                 </div>
-                              </div>
-                              <div className="shrink-0 text-right text-xs tabular-nums">
-                                <span
-                                  className={cn(
-                                    'block font-medium',
-                                    ev.isLive && ev.kind === 'exam'
-                                      ? 'text-warning'
-                                      : 'text-foreground',
-                                  )}
-                                >
-                                  {ev.isLive && ev.kind === 'exam'
-                                    ? 'Live now'
-                                    : formatDateTime(
-                                        ev.kind === 'exam'
-                                          ? ev.startAt
-                                          : ev.endAt,
-                                      )}
-                                </span>
-                                <span className="text-muted-foreground">
-                                  {ev.submittedCount}/{ev.studentCount}{' '}
-                                  {ev.kind === 'exam' ? 'started' : 'submitted'}
-                                </span>
-                              </div>
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </section>
+                                <div className="shrink-0 text-right text-xs tabular-nums">
+                                  <span
+                                    className={cn(
+                                      'block font-medium',
+                                      ev.isLive && ev.kind === 'exam'
+                                        ? 'text-warning'
+                                        : 'text-foreground',
+                                    )}
+                                  >
+                                    {ev.isLive && ev.kind === 'exam'
+                                      ? 'Live now'
+                                      : formatDateTime(
+                                          ev.kind === 'exam'
+                                            ? ev.startAt
+                                            : ev.endAt,
+                                        )}
+                                  </span>
+                                  <span className="text-muted-foreground">
+                                    {ev.submittedCount}/{ev.studentCount}{' '}
+                                    {ev.kind === 'exam' ? 'started' : 'submitted'}
+                                  </span>
+                                </div>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                </div>
               </div>
 
               {/* Row 3: Active classes health table (7 col, bordered) + Grading queue (5 col, flat) */}
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <section className="flex flex-col rounded-[5px] border bg-card lg:col-span-7">
-                  <header className="flex min-h-[45px] items-center justify-between gap-2 border-b px-4 py-2.5">
+              <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+                <section className="flex min-w-0 flex-col overflow-hidden rounded-[5px] border bg-card lg:col-span-7">
+                  <header className="flex min-h-[45px] shrink-0 items-center justify-between gap-2 border-b px-4 py-2.5">
                     <h2 className="m-0 text-sm font-semibold">
                       Active classes ({classes.length})
                     </h2>
                     <Link
                       to="/lecturer/classes"
-                      className="text-xs font-medium text-brand no-underline hover:underline"
+                      className="shrink-0 text-xs font-medium text-brand no-underline hover:underline"
                     >
                       All classes
                     </Link>
                   </header>
-                  <ul className="m-0 divide-y p-0">
+                  <ul className="dashboard-scroll m-0 max-h-[400px] divide-y overflow-y-auto overflow-x-hidden p-0">
                     {classes.map((c) => (
                       <li
                         key={c.id}
-                        className="flex list-none flex-wrap items-center justify-between gap-4 px-4 py-3"
+                        className="flex list-none items-center justify-between gap-4 px-4 py-3"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline gap-2">
-                            <span className="font-mono text-xs text-muted-foreground">
+                          <div className="flex min-w-0 items-baseline gap-2">
+                            <span className="shrink-0 font-mono text-xs text-muted-foreground">
                               {c.classCode}
                             </span>
                             <Link
                               to={`/lecturer/classes/${c.id}`}
-                              className="truncate text-[13px] font-medium text-foreground no-underline hover:text-brand hover:underline"
+                              title={c.name}
+                              className="min-w-0 truncate text-[13px] font-medium text-foreground no-underline hover:text-brand hover:underline"
                             >
                               {c.name}
                             </Link>
@@ -494,9 +500,11 @@ const LecturerDashboard = () => {
                   </ul>
                 </section>
 
-                <section className="lg:col-span-5">
-                  <header className="flex min-h-[45px] flex-wrap items-center justify-between gap-2 border-b pb-2.5">
-                    <h2 className="m-0 text-sm font-semibold">Grading queue</h2>
+                <section className="flex min-w-0 flex-col lg:col-span-5">
+                  <header className="flex min-h-[45px] shrink-0 flex-wrap items-center justify-between gap-2 border-b pb-2.5">
+                    <h2 className="m-0 text-sm font-semibold">
+                      Grading queue ({filteredQueue.length})
+                    </h2>
                     <div
                       role="group"
                       aria-label="Filter grading queue"
@@ -525,131 +533,154 @@ const LecturerDashboard = () => {
                       0 ungraded items matching this filter.
                     </p>
                   ) : (
-                    <ul className="m-0 divide-y p-0">
-                      {filteredQueue.slice(0, 7).map((item) => (
-                        <li key={item.queueId} className="list-none py-0.5">
-                          <Link
-                            to={`/lecturer/grading?type=${item.kind}`}
-                            className="-mx-2 flex items-baseline justify-between gap-3 rounded-[4px] px-2 py-2 text-[13px] text-foreground no-underline transition-colors hover:bg-muted/70"
-                          >
-                            <div className="flex min-w-0 items-baseline gap-2">
-                              <span
-                                aria-label={item.kind}
-                                className={cn(
-                                  'h-2 w-2 shrink-0 rounded-full',
-                                  item.kind === 'exam'
-                                    ? 'bg-warning'
-                                    : 'bg-brand',
-                                )}
-                              />
-                              <div className="min-w-0">
-                                <div className="flex flex-wrap items-baseline gap-1.5">
-                                  <span className="truncate font-medium">
-                                    {item.studentName}
-                                  </span>
-                                  <span className="font-mono text-xs text-muted-foreground">
-                                    {item.studentCode}
-                                  </span>
-                                </div>
-                                <p className="m-0 mt-0.5 truncate text-xs text-muted-foreground">
-                                  {item.title},{' '}
-                                  <span className="font-mono">
-                                    {item.classCode}
-                                  </span>
-                                </p>
-                              </div>
-                            </div>
-                            <span
-                              title={formatDate(item.submittedAt)}
-                              className="shrink-0 text-xs tabular-nums text-muted-foreground"
+                    <>
+                      <ul className="dashboard-scroll m-0 max-h-[400px] divide-y overflow-y-auto overflow-x-hidden p-0 pr-1">
+                        {filteredQueue.slice(0, 20).map((item) => (
+                          <li key={item.queueId} className="list-none py-0.5">
+                            <Link
+                              to={`/lecturer/grading?type=${item.kind}`}
+                              className="flex items-baseline justify-between gap-3 rounded-[4px] px-2 py-2 text-[13px] text-foreground no-underline transition-colors hover:bg-muted/70"
                             >
-                              {formatRelativeAge(item.submittedAt, nowMs)}
-                            </span>
+                              <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                                <span
+                                  aria-label={item.kind}
+                                  className={cn(
+                                    'h-2 w-2 shrink-0 rounded-full',
+                                    item.kind === 'exam'
+                                      ? 'bg-warning'
+                                      : 'bg-brand',
+                                  )}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex min-w-0 items-baseline gap-1.5">
+                                    <span
+                                      title={item.studentName}
+                                      className="min-w-0 truncate font-medium"
+                                    >
+                                      {item.studentName}
+                                    </span>
+                                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                                      {item.studentCode}
+                                    </span>
+                                  </div>
+                                  <p className="m-0 mt-0.5 truncate text-xs text-muted-foreground">
+                                    {item.title},{' '}
+                                    <span className="font-mono">
+                                      {item.classCode}
+                                    </span>
+                                  </p>
+                                </div>
+                              </div>
+                              <span
+                                title={formatDate(item.submittedAt)}
+                                className="shrink-0 text-xs tabular-nums text-muted-foreground"
+                              >
+                                {formatRelativeAge(item.submittedAt, nowMs)}
+                              </span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                      {filteredQueue.length > 20 && (
+                        <div className="border-t pt-2 text-right">
+                          <Link
+                            to="/lecturer/grading"
+                            className="text-xs font-medium text-brand no-underline hover:underline"
+                          >
+                            View all {filteredQueue.length} in Grading Desk →
                           </Link>
-                        </li>
-                      ))}
-                    </ul>
+                        </div>
+                      )}
+                    </>
                   )}
                 </section>
               </div>
 
               {/* Row 4: Score distribution histogram (7 col, bordered) + Students needing attention (5 col, flat) */}
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <div className="lg:col-span-7">
+              <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+                <div className="min-w-0 lg:col-span-7">
                   <LecturerScoreDistributionCard
                     distribution={scoreDistribution}
                     classes={classes}
                   />
                 </div>
-                <section className="lg:col-span-5">
-                  <header className="flex min-h-[45px] items-center justify-between gap-2 border-b pb-2.5">
-                    <h2 className="m-0 text-sm font-semibold">
-                      Students needing attention
-                    </h2>
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {atRiskStudents.length} flagged
-                    </span>
-                  </header>
-                  {atRiskStudents.length === 0 ? (
-                    <p className="m-0 py-6 text-[13px] text-muted-foreground">
-                      0 students flagged for missed work, low scores, or
-                      inactivity.
-                    </p>
-                  ) : (
-                    <ul className="m-0 divide-y p-0">
-                      {atRiskStudents.map((st) => {
-                        const reasons: string[] = [];
-                        if (st.missedAssignmentsCount >= 2) {
-                          reasons.push(`${st.missedAssignmentsCount} missed`);
-                        }
-                        if (st.avgScore !== null && st.avgScore < 5) {
-                          reasons.push(`avg ${st.avgScore.toFixed(1)}`);
-                        }
-                        if (st.daysInactive !== null && st.daysInactive > 7) {
-                          reasons.push(`inactive ${st.daysInactive}d`);
-                        }
-                        return (
-                          <li
-                            key={`${st.classId}:${st.studentId}`}
-                            className="list-none py-0.5"
-                          >
-                            <Link
-                              to={`/lecturer/classes/${st.classId}/grades`}
-                              className="-mx-2 flex items-baseline justify-between gap-3 rounded-[4px] px-2 py-2 text-[13px] text-foreground no-underline transition-colors hover:bg-muted/70"
+                <div className="min-w-0 lg:relative lg:col-span-5">
+                  <section className="flex h-full min-w-0 flex-col max-h-[320px] lg:max-h-none lg:absolute lg:inset-0">
+                    <header className="flex min-h-[45px] shrink-0 items-center justify-between gap-2 border-b pb-2.5">
+                      <h2 className="m-0 text-sm font-semibold">
+                        Students needing attention
+                      </h2>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {atRiskStudents.length} flagged
+                      </span>
+                    </header>
+                    {atRiskStudents.length === 0 ? (
+                      <p className="m-0 py-6 text-[13px] text-muted-foreground">
+                        0 students flagged for missed work, low scores, or
+                        inactivity.
+                      </p>
+                    ) : (
+                      <ul className="dashboard-scroll m-0 min-h-0 flex-1 divide-y overflow-y-auto overflow-x-hidden p-0 pr-1">
+                        {atRiskStudents.map((st) => {
+                          const reasons: string[] = [];
+                          if (st.missedAssignmentsCount >= 2) {
+                            reasons.push(`${st.missedAssignmentsCount} missed`);
+                          }
+                          if (st.avgScore !== null && st.avgScore < 5) {
+                            reasons.push(`avg ${st.avgScore.toFixed(1)}`);
+                          }
+                          if (st.daysInactive !== null && st.daysInactive > 7) {
+                            reasons.push(`inactive ${st.daysInactive}d`);
+                          }
+                          const reasonLabel =
+                            reasons.join(', ') || 'Needs review';
+                          return (
+                            <li
+                              key={`${st.classId}:${st.studentId}`}
+                              className="list-none py-0.5"
                             >
-                              <div className="min-w-0">
-                                <div className="flex flex-wrap items-baseline gap-1.5">
-                                  <span className="truncate font-medium">
-                                    {st.fullName}
-                                  </span>
-                                  <span className="font-mono text-xs text-muted-foreground">
-                                    {st.studentCode}
-                                  </span>
-                                </div>
-                                <p className="m-0 mt-0.5 truncate text-xs text-muted-foreground">
-                                  <span className="font-mono">
-                                    {st.classCode}
-                                  </span>
-                                  , {st.className}
-                                </p>
-                              </div>
-                              <span
-                                className={cn(
-                                  'shrink-0 text-right text-xs font-medium tabular-nums',
-                                  st.avgScore !== null && st.avgScore < 5
-                                    ? 'text-destructive'
-                                    : 'text-warning',
-                                )}
+                              <Link
+                                to={`/lecturer/classes/${st.classId}/grades`}
+                                className="flex items-baseline justify-between gap-3 rounded-[4px] px-2 py-2 text-[13px] text-foreground no-underline transition-colors hover:bg-muted/70"
                               >
-                                {reasons.join(', ') || 'Needs review'}
-                              </span>
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </section>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex min-w-0 items-baseline gap-1.5">
+                                    <span
+                                      title={st.fullName}
+                                      className="min-w-0 truncate font-medium"
+                                    >
+                                      {st.fullName}
+                                    </span>
+                                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
+                                      {st.studentCode}
+                                    </span>
+                                  </div>
+                                  <p className="m-0 mt-0.5 truncate text-xs text-muted-foreground">
+                                    <span className="font-mono">
+                                      {st.classCode}
+                                    </span>
+                                    , {st.className}
+                                  </p>
+                                </div>
+                                <span
+                                  title={reasonLabel}
+                                  className={cn(
+                                    'max-w-[45%] shrink-0 truncate text-right text-xs font-medium tabular-nums',
+                                    st.avgScore !== null && st.avgScore < 5
+                                      ? 'text-destructive'
+                                      : 'text-warning',
+                                  )}
+                                >
+                                  {reasonLabel}
+                                </span>
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                </div>
               </div>
             </div>
           );
