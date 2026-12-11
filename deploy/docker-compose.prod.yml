@@ -1,15 +1,33 @@
 # Production Docker Compose for EC2 deployment
 # Location on EC2: ~/hybrid-lms/docker-compose.yml
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: lms-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory', '128mb', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   backend:
     image: ghcr.io/hoanggjinn/hybrid-lms-backend:${IMAGE_TAG:-latest}
     container_name: lms-backend
     restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
     ports:
       - '9595:9595'
     env_file:
       - .env
     environment:
+      # Redis queue default for Docker Compose network (override in ~/hybrid-lms/.env if needed)
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       # Zalo Bot Notification (fill in ~/hybrid-lms/.env or replace defaults after :-)
       ZALO_BOT_TOKEN: ${ZALO_BOT_TOKEN:-}
       ZALO_MODE: ${ZALO_MODE:-polling}
@@ -39,3 +57,6 @@ services:
     volumes:
       - ./ca.pem:/app/ca.pem:ro
       - ./logs:/app/logs
+
+volumes:
+  redis_data:

@@ -285,53 +285,88 @@ describe('DocumentService', () => {
   });
 
   describe('remove', () => {
-    it('throws NotFoundException when document does not exist or is only shown in other classes', async () => {
+    it('throws NotFoundException when the document does not exist', async () => {
       mockRepository.findById.mockResolvedValueOnce(null);
+
       await expect(
         service.remove(CLASS_ID, DOCUMENT_ID, lecturer),
       ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockContent.removeDocumentFromClass).not.toHaveBeenCalled();
+    });
 
+    it('soft-deletes the section items, records who deleted them and keeps document and file', async () => {
+      mockRepository.findById.mockResolvedValueOnce(buildDocument(DOCUMENT_ID));
+      mockContent.removeDocumentFromClass.mockResolvedValueOnce(1);
+
+      await service.remove(CLASS_ID, DOCUMENT_ID, lecturer);
+
+      expect(mockContent.removeDocumentFromClass).toHaveBeenCalledWith(
+        CLASS_ID,
+        DOCUMENT_ID,
+        lecturer.id,
+      );
+      expect(mockRepository.deleteById).not.toHaveBeenCalled();
+      expect(mockFile.deleteFile).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the class shows nothing to remove and the document is used elsewhere', async () => {
       mockRepository.findById.mockResolvedValueOnce(buildDocument(DOCUMENT_ID));
       mockContent.removeDocumentFromClass.mockResolvedValueOnce(0);
       mockContent.isDocumentReferenced.mockResolvedValueOnce(true);
+
       await expect(
         service.remove(CLASS_ID, DOCUMENT_ID, lecturer),
       ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockRepository.deleteById).not.toHaveBeenCalled();
     });
 
-    it('keeps document and file when still referenced elsewhere or owned by another user', async () => {
-      mockRepository.findById.mockResolvedValueOnce(buildDocument(DOCUMENT_ID));
-      mockContent.isDocumentReferenced.mockResolvedValueOnce(true);
-      await service.remove(CLASS_ID, DOCUMENT_ID, lecturer);
-      expect(mockRepository.deleteById).not.toHaveBeenCalled();
-
+    it('does not let another lecturer discard an unplaced upload', async () => {
       mockRepository.findById.mockResolvedValueOnce({
         ...buildDocument(DOCUMENT_ID),
         uploadedBy: 'other-lec',
       });
-      await service.remove(CLASS_ID, DOCUMENT_ID, lecturer);
+      mockContent.removeDocumentFromClass.mockResolvedValueOnce(0);
+      mockContent.isDocumentReferenced.mockResolvedValueOnce(false);
+
+      await expect(
+        service.remove(CLASS_ID, DOCUMENT_ID, lecturer),
+      ).rejects.toBeInstanceOf(NotFoundException);
       expect(mockRepository.deleteById).not.toHaveBeenCalled();
     });
 
-    it('keeps file when deleteById hits a foreign-key violation, rethrows other errors, and deletes file on success', async () => {
-      mockRepository.findById.mockResolvedValue(buildDocument(DOCUMENT_ID));
+    describe('an upload that was never placed in a section', () => {
+      beforeEach(() => {
+        mockRepository.findById.mockResolvedValue(buildDocument(DOCUMENT_ID));
+        mockContent.removeDocumentFromClass.mockResolvedValue(0);
+        mockContent.isDocumentReferenced.mockResolvedValue(false);
+      });
 
-      const fkError = new QueryFailedError('DELETE', [], { code: '23503' } as never);
-      mockRepository.deleteById.mockRejectedValueOnce(fkError);
-      await expect(
-        service.remove(CLASS_ID, DOCUMENT_ID, lecturer),
-      ).resolves.toBeUndefined();
-      expect(mockFile.deleteFile).not.toHaveBeenCalled();
+      it('is discarded together with its file', async () => {
+        await service.remove(CLASS_ID, DOCUMENT_ID, lecturer);
 
-      const unexpected = new Error('DB connection lost');
-      mockRepository.deleteById.mockRejectedValueOnce(unexpected);
-      await expect(
-        service.remove(CLASS_ID, DOCUMENT_ID, lecturer),
-      ).rejects.toThrow('DB connection lost');
+        expect(mockRepository.deleteById).toHaveBeenCalledWith(DOCUMENT_ID);
+        expect(mockFile.deleteFile).toHaveBeenCalledWith(`file-${DOCUMENT_ID}`);
+      });
 
-      mockRepository.deleteById.mockResolvedValueOnce(undefined);
-      await service.remove(CLASS_ID, DOCUMENT_ID, lecturer);
-      expect(mockFile.deleteFile).toHaveBeenCalledWith(`file-${DOCUMENT_ID}`);
+      it('is kept, without failing, when generated content still uses it', async () => {
+        mockRepository.deleteById.mockRejectedValueOnce(
+          new QueryFailedError('DELETE', [], { code: '23503' } as never),
+        );
+
+        await expect(
+          service.remove(CLASS_ID, DOCUMENT_ID, lecturer),
+        ).resolves.toBeUndefined();
+        expect(mockFile.deleteFile).not.toHaveBeenCalled();
+      });
+
+      it('rethrows other database errors', async () => {
+        mockRepository.deleteById.mockRejectedValueOnce(new Error('DB connection lost'));
+
+        await expect(
+          service.remove(CLASS_ID, DOCUMENT_ID, lecturer),
+        ).rejects.toThrow('DB connection lost');
+        expect(mockFile.deleteFile).not.toHaveBeenCalled();
+      });
     });
   });
 });

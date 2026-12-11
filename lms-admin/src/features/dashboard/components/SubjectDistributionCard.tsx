@@ -13,7 +13,12 @@ export const SubjectDistributionCard = ({
   return (
     <Panel
       className="h-full"
-      title="Enrolment by subject"
+      bodyClassName="min-h-0 overflow-hidden"
+      title={
+        items.length > 0
+          ? `Enrolment by subject (${items.length})`
+          : 'Enrolment by subject'
+      }
       aside={
         <ul className="m-0 flex gap-3 p-0 text-xs text-muted-foreground">
           <li className="flex list-none items-center gap-1.5">
@@ -32,7 +37,7 @@ export const SubjectDistributionCard = ({
           0 active courses.
         </p>
       ) : (
-        <ul className="m-0 space-y-3.5 p-0">
+        <ul className="dashboard-scroll m-0 max-h-[280px] space-y-3.5 overflow-y-auto overflow-x-hidden p-0 pr-1.5">
           {items.map((item) => (
             <li key={item.subjectId} className="list-none">
               <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">

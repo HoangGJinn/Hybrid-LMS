@@ -20,6 +20,7 @@ import { ExamViolation } from './entities/exam-violation.entity.js';
 import { ProctoringLog } from './entities/proctoring-log.entity.js';
 import { ExamRepository } from './repositories/exam.repository.js';
 import { ExamSessionRepository } from './repositories/exam-session.repository.js';
+import { ExamCleanupService } from './services/exam-cleanup.service.js';
 import { ExamGradingService } from './services/exam-grading.service.js';
 import { ExamService } from './services/exam.service.js';
 import { StudentExamService } from './services/student-exam.service.js';
@@ -52,6 +53,7 @@ import { ExamFacade } from './facades/exam.facade.js';
     ExamService,
     StudentExamService,
     ExamGradingService,
+    ExamCleanupService,
     ExamFacade,
   ],
   exports: [ExamFacade],

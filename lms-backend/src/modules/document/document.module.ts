@@ -11,10 +11,12 @@ import { KcPrerequisite } from './entities/kc-prerequisite.entity.js';
 import { KnowledgeComponent } from './entities/knowledge-component.entity.js';
 import { SegmentKeyphrase } from './entities/segment-keyphrase.entity.js';
 import { SegmentKnowledgeComponent } from './entities/segment-knowledge-component.entity.js';
+import { DocumentFacade } from './facades/document.facade.js';
 import { DocumentRepository } from './repositories/document.repository.js';
 import { KnowledgeComponentRepository } from './repositories/knowledge-component.repository.js';
 import { DocumentService } from './services/document.service.js';
 import { KcService } from './services/kc.service.js';
+import { DocumentCleanupService } from './services/document-cleanup.service.js';
 
 @Module({
   imports: [
@@ -36,8 +38,10 @@ import { KcService } from './services/kc.service.js';
     KnowledgeComponentRepository,
     DocumentService,
     KcService,
+    DocumentFacade,
+    DocumentCleanupService,
   ],
-  exports: [],
+  exports: [DocumentFacade],
 })
 export class DocumentModule {}
 

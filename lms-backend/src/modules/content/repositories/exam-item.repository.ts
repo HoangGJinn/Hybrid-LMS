@@ -77,22 +77,6 @@ export class ExamItemRepository {
     return restrictToLiveItems(query, scope).getRawMany<ClassExamLink>()
   }
 
-  /** Removes the class's section items that show the exam and returns how many were removed. */
-  // async deleteItemsByExam(classId: string, examId: string): Promise<number> {
-  //   const result = await this.itemOrmRepository
-  //     .createQueryBuilder()
-  //     .delete()
-  //     .from(SectionItem)
-  //     .where('exam_id = :examId', { examId })
-  //     .andWhere(
-  //       'section_id IN (SELECT id FROM sections WHERE class_id = :classId)',
-  //       { classId },
-  //     )
-  //     .execute()
-  //   return result.affected ?? 0
-  // }
-
-
   /**
    * Soft-deletes the class's section items that show the exam and returns how many were deleted.
    * The exam and its question file stay (see isExamReferenced) until a clean-up job removes them.
@@ -129,5 +113,35 @@ export class ExamItemRepository {
       where: { id: In(examIds), classId },
     })
     return exams.map((exam) => exam.id)
+  }
+
+  /** Of the given exams, the ids some section item (deleted or not) still points at. */
+  async findReferencedIds(examIds: string[]): Promise<Set<string>> {
+    if (examIds.length === 0) return new Set()
+    const rows = await this.itemOrmRepository
+      .createQueryBuilder('item')
+      .select('item.examId', 'examId')
+      .where('item.examId IN (:...examIds)', { examIds })
+      .distinct(true)
+      .getRawMany<{ examId: string }>()
+    return new Set(rows.map((row) => row.examId))
+  }
+
+  /**
+   * Permanently removes the exam items that were soft-deleted before `cutoff`
+   * and returns the ids of the exams they pointed at.
+   */
+  async purgeDeletedBefore(cutoff: Date): Promise<string[]> {
+    const result = await this.itemOrmRepository
+      .createQueryBuilder()
+      .delete()
+      .from(SectionItem)
+      .where('item_type = :itemType', { itemType: ItemType.EXAM })
+      .andWhere('deleted_at IS NOT NULL')
+      .andWhere('deleted_at < :cutoff', { cutoff })
+      .returning('exam_id')
+      .execute()
+    const rows = result.raw as { exam_id: string | null }[]
+    return [...new Set(rows.flatMap((row) => row.exam_id ?? []))]
   }
 }

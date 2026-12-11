@@ -534,74 +534,85 @@ describe('ExamService', () => {
   });
 
   describe('remove', () => {
-    it('should unlink the exam and delete it when nothing else needs it', async () => {
+    it('should soft-delete the section items, record who deleted them and keep the exam', async () => {
       await service.remove(CLASS_ID, EXAM_ID, lecturer);
 
-      expect(mockContent.removeExamFromClass).toHaveBeenCalledWith(CLASS_ID, EXAM_ID);
-      expect(mockRepository.deleteById).toHaveBeenCalledWith(EXAM_ID);
+      expect(mockContent.removeExamFromClass).toHaveBeenCalledWith(
+        CLASS_ID,
+        EXAM_ID,
+        lecturer.id,
+      );
+      expect(mockRepository.deleteById).not.toHaveBeenCalled();
       expect(mockFile.deleteFile).not.toHaveBeenCalled();
     });
 
-    it('should delete the question file after the exam record', async () => {
-      mockRepository.findById.mockResolvedValue(
-        buildExam({ format: ExamFormat.FILE, fileQuestionId: 'file-1' }),
-      );
-      const order: string[] = [];
-      mockRepository.deleteById.mockImplementation(async () => {
-        order.push('exam');
-      });
-      mockFile.deleteFile.mockImplementation(async () => {
-        order.push('file');
-      });
-
-      await service.remove(CLASS_ID, EXAM_ID, lecturer);
-
-      expect(mockFile.deleteFile).toHaveBeenCalledWith('file-1');
-      expect(order).toEqual(['exam', 'file']);
-    });
-
-    it('should clean up an exam that was never placed in a section', async () => {
+    it('should treat a second delete of an already removed exam as not found', async () => {
       mockContent.removeExamFromClass.mockResolvedValue(0);
-
-      await service.remove(CLASS_ID, EXAM_ID, lecturer);
-
-      expect(mockRepository.deleteById).toHaveBeenCalledWith(EXAM_ID);
-    });
-
-    it('should keep the data when a student has already started the exam', async () => {
-      mockRepository.hasSessions.mockResolvedValue(true);
-
-      await service.remove(CLASS_ID, EXAM_ID, lecturer);
-
-      expect(mockContent.removeExamFromClass).toHaveBeenCalled();
-      expect(mockRepository.deleteById).not.toHaveBeenCalled();
-      expect(mockFile.deleteFile).not.toHaveBeenCalled();
-    });
-
-    it('should keep the data while another section still shows the exam', async () => {
       mockContent.isExamReferenced.mockResolvedValue(true);
-
-      await service.remove(CLASS_ID, EXAM_ID, lecturer);
-
-      expect(mockRepository.deleteById).not.toHaveBeenCalled();
-    });
-
-    it('should keep the data, without failing, when a session appears during deletion', async () => {
-      mockRepository.findById.mockResolvedValue(
-        buildExam({ format: ExamFormat.FILE, fileQuestionId: 'file-1' }),
-      );
-      mockRepository.deleteById.mockRejectedValue(buildQueryError('23503'));
-
-      await expect(service.remove(CLASS_ID, EXAM_ID, lecturer)).resolves.toBeUndefined();
-      expect(mockFile.deleteFile).not.toHaveBeenCalled();
-    });
-
-    it('should not hide other database errors', async () => {
-      mockRepository.deleteById.mockRejectedValue(buildQueryError('08006'));
 
       await expect(
         service.remove(CLASS_ID, EXAM_ID, lecturer),
-      ).rejects.toBeInstanceOf(QueryFailedError);
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockRepository.deleteById).not.toHaveBeenCalled();
+    });
+
+    describe('an exam that was never placed in a section', () => {
+      beforeEach(() => {
+        mockContent.removeExamFromClass.mockResolvedValue(0);
+        mockContent.isExamReferenced.mockResolvedValue(false);
+      });
+
+      it('should be discarded', async () => {
+        await service.remove(CLASS_ID, EXAM_ID, lecturer);
+
+        expect(mockRepository.deleteById).toHaveBeenCalledWith(EXAM_ID);
+        expect(mockFile.deleteFile).not.toHaveBeenCalled();
+      });
+
+      it('should delete the question file after the exam record', async () => {
+        mockRepository.findById.mockResolvedValue(
+          buildExam({ format: ExamFormat.FILE, fileQuestionId: 'file-1' }),
+        );
+        const order: string[] = [];
+        mockRepository.deleteById.mockImplementation(async () => {
+          order.push('exam');
+        });
+        mockFile.deleteFile.mockImplementation(async () => {
+          order.push('file');
+        });
+
+        await service.remove(CLASS_ID, EXAM_ID, lecturer);
+
+        expect(mockFile.deleteFile).toHaveBeenCalledWith('file-1');
+        expect(order).toEqual(['exam', 'file']);
+      });
+
+      it('should be kept when a student has already started it', async () => {
+        mockRepository.hasSessions.mockResolvedValue(true);
+
+        await expect(
+          service.remove(CLASS_ID, EXAM_ID, lecturer),
+        ).rejects.toBeInstanceOf(NotFoundException);
+        expect(mockRepository.deleteById).not.toHaveBeenCalled();
+      });
+
+      it('should be kept, without failing, when a session appears during deletion', async () => {
+        mockRepository.findById.mockResolvedValue(
+          buildExam({ format: ExamFormat.FILE, fileQuestionId: 'file-1' }),
+        );
+        mockRepository.deleteById.mockRejectedValue(buildQueryError('23503'));
+
+        await expect(service.remove(CLASS_ID, EXAM_ID, lecturer)).resolves.toBeUndefined();
+        expect(mockFile.deleteFile).not.toHaveBeenCalled();
+      });
+
+      it('should not hide other database errors', async () => {
+        mockRepository.deleteById.mockRejectedValue(buildQueryError('08006'));
+
+        await expect(
+          service.remove(CLASS_ID, EXAM_ID, lecturer),
+        ).rejects.toBeInstanceOf(QueryFailedError);
+      });
     });
 
     it('should treat an exam of another class as missing and change nothing', async () => {

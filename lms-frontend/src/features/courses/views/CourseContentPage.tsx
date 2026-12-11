@@ -6,6 +6,7 @@ import { EmptyState } from '@shared/components/EmptyState'
 import { Button } from '@shared/components/ui/button'
 import { toAsyncState } from '@shared/utils/async-state'
 import { cn } from '@shared/utils/cn'
+import { ReviewPanel } from '@features/quizzes'
 import { CourseOutline } from '../components/CourseOutline'
 import { StudentSectionCard } from '../components/StudentSectionCard'
 import { useActiveSection } from '../hooks/useActiveSection'
@@ -86,6 +87,7 @@ const CourseContentPage = () => {
               </aside>
             )}
             <div className="min-w-0 space-y-4">
+              <ReviewPanel classId={courseId} />
               <div className="flex items-center justify-between gap-3">
                 {isOutlineOpen ? (
                   <span />

@@ -28,7 +28,7 @@ export class PostgresDatabase {
       database: this.configService.get<string>('DATABASE_NAME'),
       ssl,
       extra: {
-        max: 10,
+        max: 15,
         idleTimeoutMillis: 120000,
         connectionTimeoutMillis: 10000,
         keepAlive: true,
@@ -36,7 +36,8 @@ export class PostgresDatabase {
       // Auto-sync entities in development — TURN OFF in production!
       synchronize: process.env.NODE_ENV !== 'production',
       autoLoadEntities: true,
-      logging: process.env.NODE_ENV === 'development',
+      logging: process.env.NODE_ENV !== 'production' ? ['error', 'warn'] : false,
+      maxQueryExecutionTime: 200,
     };
   }
 }

@@ -115,9 +115,14 @@ pnpm dev
 
 ---
 
-## 📚 Development & Collaboration Guidelines
-- [Testing Strategy & Rules](testing-strategy.md) — 4-layer testing pyramid, coverage requirements (≥ 70%), E2E, Vitest & Playwright setups.
-- [Git Strategy & Rules](GIT_STRATEGY.md) — Branching models, Conventional Commits, PR review workflow, and Quality Gates.
+## 📚 Documentation & Guidelines
+- [Coding Standards](docs/coding-standards.md) — TypeScript, NestJS, React & Tailwind conventions.
+- [Testing Strategy & Rules](docs/testing-strategy.md) — 4-layer testing pyramid, coverage requirements (≥ 70%), E2E, Vitest & Playwright setups.
+- [Performance Testing Guide (k6)](docs/performance-testing.md) — Load & latency testing (`p95 < 500 ms`, `50 VUs`) via Grafana k6 / Docker.
+- [Git Strategy & Rules](docs/git-strategy.md) — Branching models, Conventional Commits, PR review workflow, and Quality Gates.
+- [SonarQube Setup](docs/sonar-setup.md) — Local static analysis & code quality scanning guide.
+- [Production Deployment Guide](docs/deploy-guide.md) — AWS EC2, Nginx, CloudWatch Logs/Alarms, SNS & UptimeRobot setup.
+- [Gemini AI Integration](docs/gemini-integration.md) — NestJS + BullMQ queue, rate-limit headroom, and data policy notes.
 
 ---
 

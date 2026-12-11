@@ -1,9 +1,24 @@
 import { USE_MOCK } from '@core/config/env';
-import { mockRoadmaps, delay } from '@core/mocks';
-import type { LearningRoadmap } from '../types/roadmap.types';
-import { get } from '@core/api/http';
+import { delay, mockGenerateRoadmap, mockSubjectRoadmaps } from '@core/mocks';
+import { get, patch, post } from '@core/api/http';
+import type { RoadmapItemStatus, SubjectRoadmap } from '../types/roadmap.types';
 
 export const roadmapService = {
-  getRoadmaps: (): Promise<LearningRoadmap[]> =>
-    USE_MOCK ? delay(mockRoadmaps) : get('/api/roadmaps/me'),
+  /** Every subject of the signed-in student: topic mastery and the latest roadmap. */
+  getRoadmaps: (): Promise<SubjectRoadmap[]> =>
+    USE_MOCK ? delay(mockSubjectRoadmaps()) : get('/api/roadmaps/me'),
+
+  /** Asks the LLM for a new roadmap of one subject from the current mastery (can take tens of seconds). */
+  generateRoadmap: (subjectId: string, horizonDays?: number): Promise<SubjectRoadmap> =>
+    USE_MOCK
+      ? delay(mockGenerateRoadmap(subjectId), 1800)
+      : post(`/api/roadmaps/me/subjects/${subjectId}/generate`, { horizonDays }),
+
+  updateItemStatus: (
+    itemId: string,
+    status: RoadmapItemStatus,
+  ): Promise<{ id: string; status: RoadmapItemStatus }> =>
+    USE_MOCK
+      ? delay({ id: itemId, status })
+      : patch(`/api/roadmaps/items/${itemId}/status`, { status }),
 };

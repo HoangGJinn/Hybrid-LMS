@@ -32,10 +32,6 @@ export class ContentFacade {
     return this.classDocumentService.markSeen(classId, documentId, studentId, scope);
   }
 
-  // async removeDocumentFromClass(classId: string, documentId: string): Promise<number> {
-  //   return this.classDocumentService.removeDocument(classId, documentId);
-  // }
-
   /** Soft-deletes the document's section items; `deletedBy` is the user who asked, kept for tracing. */
   async removeDocumentFromClass(
     classId: string,
@@ -45,8 +41,19 @@ export class ContentFacade {
     return this.classDocumentService.removeDocument(classId, documentId, deletedBy ?? null);
   }
 
+  /** Tells whether any section item, deleted or not, still points at the document. */
   async isDocumentReferenced(documentId: string): Promise<boolean> {
     return this.classDocumentService.isDocumentReferenced(documentId);
+  }
+
+  /** Of the given documents, the ids some section item (deleted or not) still points at. */
+  async findReferencedDocumentIds(documentIds: string[]): Promise<Set<string>> {
+    return this.classDocumentService.findReferencedDocumentIds(documentIds);
+  }
+
+  /** Clean-up job only: permanently drops document items soft-deleted before `cutoff`. */
+  async purgeDeletedDocumentItems(cutoff: Date): Promise<string[]> {
+    return this.classDocumentService.purgeDeletedDocumentItems(cutoff);
   }
 
     /** The assignments shown by the given classes, as (assignment, class) pairs. */
@@ -75,10 +82,6 @@ export class ContentFacade {
       title,
     );
   }
-
-  // async removeAssignmentFromClass(classId: string, assignmentId: string): Promise<number> {
-  //   return this.classAssignmentService.removeAssignment(classId, assignmentId);
-  // }
 
   /** Soft-deletes the assignment's section items; `deletedBy` is the user who asked, kept for tracing. */
   async removeAssignmentFromClass(
@@ -116,11 +119,6 @@ export class ContentFacade {
     return this.classExamService.isExamInClass(classId, examId, scope);
   }
 
-  /** Removes the exam from every section of the class; returns how many section items were removed. */
-  // async removeExamFromClass(classId: string, examId: string): Promise<number> {
-  //   return this.classExamService.removeExam(classId, examId);
-  // }
-
   /** Soft-deletes the exam's section items; `deletedBy` is the user who asked, kept for tracing. */
   async removeExamFromClass(
     classId: string,
@@ -130,9 +128,19 @@ export class ContentFacade {
     return this.classExamService.removeExam(classId, examId, deletedBy ?? null);
   }
 
-  /** Tells whether any class still shows the exam. */
+  /** Tells whether any section item, deleted or not, still points at the exam. */
   async isExamReferenced(examId: string): Promise<boolean> {
     return this.classExamService.isExamReferenced(examId);
+  }
+
+  /** Of the given exams, the ids some section item (deleted or not) still points at. */
+  async findReferencedExamIds(examIds: string[]): Promise<Set<string>> {
+    return this.classExamService.findReferencedExamIds(examIds);
+  }
+
+  /** Clean-up job only: permanently drops exam items soft-deleted before `cutoff`. */
+  async purgeDeletedExamItems(cutoff: Date): Promise<string[]> {
+    return this.classExamService.purgeDeletedExamItems(cutoff);
   }
 
 }

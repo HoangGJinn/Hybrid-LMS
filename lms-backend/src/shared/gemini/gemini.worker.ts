@@ -1,19 +1,22 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { UnrecoverableError, Worker, type Job } from 'bullmq';
 import { GeminiConfig } from './gemini.config.js';
-import { GeminiPermanentError, GeminiRateLimitError } from './gemini.errors.js';
+import {
+  GeminiOverloadedError, GeminiPermanentError, GeminiQuotaExhaustedError, GeminiRateLimitError,
+} from './gemini.errors.js';
 import { GeminiService } from './gemini.service.js';
 import { GEMINI_TASKS } from './gemini.tasks.js';
 import { GEMINI_QUEUE, type GeminiJobData } from './gemini-queue.service.js';
-import { GeminiMetricsStore } from './gemini-metrics.store.js';
 import { redisConnection } from './gemini-redis.util.js';
-import { msUntilPtMidnight } from './gemini-time.util.js';
 
 /**
  * Worker xử lý mọi lần gọi Gemini:
  *  - limiter theo RPM thật của project (GEMINI_RPM × headroom)
- *  - gặp 429: worker.rateLimit(retryDelay) rồi trả job về hàng đợi (KHÔNG tốn số lần attempts)
- *  - chạm RPD: tạm dừng tới khi reset (nửa đêm giờ Pacific)
+ *  - 429 theo phút: worker.rateLimit(retryDelay) rồi trả job về hàng đợi (KHÔNG tốn attempts)
+ *  - 503 quá tải: GeminiService đã thử model dự phòng; nếu vẫn quá tải thì nghỉ ~45s rồi trả job về hàng đợi
+ *    (tối đa GEMINI_OVERLOAD_MAX_REQUEUES lần, mỗi lần quay lại KHÔNG gọi Google nếu model còn đang nghỉ)
+ *  - Hết hạn mức ngày (RPD): job báo lỗi ngay với thời gian reset – KHÔNG khoá hàng đợi tới nửa đêm,
+ *    nên qua 00:00 giờ Pacific là chạy lại bình thường, không cần xoá Redis/Postgres.
  */
 @Injectable()
 export class GeminiWorker implements OnModuleInit, OnModuleDestroy {
@@ -23,7 +26,6 @@ export class GeminiWorker implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly cfg: GeminiConfig,
     private readonly gemini: GeminiService,
-    private readonly metrics: GeminiMetricsStore,
   ) {}
 
   onModuleInit() {
@@ -40,22 +42,14 @@ export class GeminiWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   private async process(job: Job<GeminiJobData>): Promise<unknown> {
-    const { kind, prompt } = job.data;
+    const { kind, prompt, file } = job.data;
     const task = GEMINI_TASKS[kind];
 
-    if (this.cfg.rpd) {
-      const used = await this.metrics.todayRequests();
-      if (used >= Math.floor(this.cfg.rpd * this.cfg.headroom)) {
-        const wait = msUntilPtMidnight(Date.now()) + 1_000;
-        this.logger.warn(`Gần chạm RPD (${used}/${this.cfg.rpd}); tạm dừng ${Math.round(wait / 60000)} phút`);
-        await this.worker.rateLimit(wait);
-        throw Worker.RateLimitError();
-      }
-    }
-
     try {
-      return await this.gemini.callJson(prompt, task.schema, { kind, systemInstruction: task.systemInstruction });
+      return await this.gemini.callJson(prompt, task.schema, { kind, systemInstruction: task.systemInstruction, file });
     } catch (err) {
+      if (err instanceof GeminiQuotaExhaustedError) throw new UnrecoverableError(err.message);
+      if (err instanceof GeminiOverloadedError) return this.requeueOverloaded(job, err);
       if (err instanceof GeminiRateLimitError) {
         const wait = Math.min(err.retryAfterMs ?? 60_000, this.cfg.max429WaitMs);
         this.logger.warn(`429 từ Gemini – chờ ${wait}ms rồi thử lại job ${job.id}`);
@@ -65,5 +59,20 @@ export class GeminiWorker implements OnModuleInit, OnModuleDestroy {
       if (err instanceof GeminiPermanentError) throw new UnrecoverableError(err.message);
       throw err;
     }
+  }
+
+  private async requeueOverloaded(job: Job<GeminiJobData>, err: GeminiOverloadedError): Promise<never> {
+    const n = (job.data.overloads ?? 0) + 1;
+    if (n > this.cfg.overloadMaxRequeues) {
+      throw new UnrecoverableError(
+        `Gemini quá tải kéo dài (đã thử lại ${n - 1} đợt, ~${Math.round((this.cfg.overloadWaitMs * (n - 1)) / 1000)}s). ` +
+          'Vui lòng thử lại sau ít phút hoặc đặt GEMINI_FALLBACK_MODEL.',
+      );
+    }
+    await job.updateData({ ...job.data, overloads: n });
+    const wait = Math.round(this.cfg.overloadWaitMs * (1 + Math.random() * 0.3));
+    this.logger.warn(`503 – job ${job.id} quay lại hàng đợi sau ${wait}ms (đợt ${n}/${this.cfg.overloadMaxRequeues}): ${err.message}`);
+    await this.worker.rateLimit(wait);
+    throw Worker.RateLimitError();
   }
 }

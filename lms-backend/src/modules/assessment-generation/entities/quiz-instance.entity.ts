@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   ManyToOne,
   JoinColumn,
+  Index,
 } from 'typeorm';
 import { GenerationJob } from './generation-job.entity.js';
 import { Student } from '../../user/entities/student.entity.js';
@@ -15,6 +16,7 @@ import { QuizInstanceType } from '../enums/quiz-instance-type.enum.js';
 import { numericTransformer } from '../../../common/transformers/numeric.transformer.js';
 
 @Entity('quiz_instances')
+@Index('idx_quiz_student_kc_type_created', ['studentId', 'kcId', 'type', 'createdAt'])
 export class QuizInstance {
   @PrimaryGeneratedColumn('uuid')
   readonly id: string;
