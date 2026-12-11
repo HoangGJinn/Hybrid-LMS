@@ -36,9 +36,16 @@ chmod 777 ~/hybrid-lms/logs
 ```
 
 ### Place configuration files on EC2
-- Copy `deploy/docker-compose.prod.yml` to `~/hybrid-lms/docker-compose.yml`
-- Copy `deploy/.env.production.example` to `~/hybrid-lms/.env` and fill in real production credentials (including `ZALO_BOT_TOKEN`, `ZALO_MODE`, `ZALO_BOT_WEBHOOK_SECRET`, `ZALO_DEBUG` — Docker Compose also maps them directly in `environment:`).
+- Copy `deploy/docker-compose.prod.yml` to `~/hybrid-lms/docker-compose.yml` (includes both `redis` and `backend` services).
+- Copy `deploy/.env.production.example` to `~/hybrid-lms/.env` and fill in real production credentials (including `ZALO_*`, `GEMINI_*`, and `REDIS_URL=redis://redis:6379`).
 - Ensure `ca.pem` certificate is placed at `~/hybrid-lms/ca.pem`.
+
+### Gemini AI, Redis & Database Migrations (Before Deploying Backend)
+1. Because production disables TypeORM auto-sync (`synchronize: false`), run any new SQL files in `lms-backend/migrations/` (such as `016-gemini-call-logs.sql` through `019-student-ai-feedbacks.sql`) against the production PostgreSQL database before deploying new backend releases.
+2. Start Redis first on EC2 and verify it reaches `(healthy)` before rolling out backend updates:
+   ```bash
+   cd ~/hybrid-lms && docker compose up -d redis && docker compose ps
+   ```
 
 ---
 
@@ -113,10 +120,10 @@ To roll back to any previous release or commit at any time:
 > **IMPORTANT:** Attach the CloudWatch Logs policy in step 1.1 **before** copying `deploy/docker-compose.prod.yml` to EC2 and running `docker compose up -d backend`; otherwise the `awslogs` driver will fail with `AccessDeniedException`.
 
 1. In **AWS Console -> IAM -> Roles**, select the IAM Role attached to your EC2 instance -> **Add permissions -> Attach policies** -> attach **`CloudWatchAgentServerPolicy`** (or inline policy with `logs:CreateLogGroup`, `logs:CreateLogStream`, `logs:PutLogEvents`).
-2. Copy the updated `deploy/docker-compose.prod.yml` to `~/hybrid-lms/docker-compose.yml` on EC2, secure `.env`, and recreate the container:
+2. Copy the updated `deploy/docker-compose.prod.yml` to `~/hybrid-lms/docker-compose.yml` on EC2, secure `.env`, and recreate the services:
    ```bash
    chmod 600 ~/hybrid-lms/.env
-   cd ~/hybrid-lms && docker compose up -d backend
+   cd ~/hybrid-lms && docker compose up -d
    ```
 3. Verify Docker health check & CloudWatch shipping:
    ```bash
