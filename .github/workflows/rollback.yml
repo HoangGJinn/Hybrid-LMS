@@ -61,10 +61,15 @@ jobs:
             for candidate in "$TARGET_VERSION" "$SHORT_SHA" "sha-$SHORT_SHA"; do
               [ -z "$candidate" ] && continue
               echo "Trying GHCR tag: ${candidate}..."
-              if IMAGE_TAG="$candidate" docker compose pull backend; then
-                SELECTED_TAG="$candidate"
-                break
-              fi
+              for attempt in 1 2 3; do
+                if IMAGE_TAG="$candidate" docker compose pull backend; then
+                  SELECTED_TAG="$candidate"
+                  break
+                fi
+                echo "Pull attempt ${attempt}/3 failed for ${candidate}, retrying in 5s..."
+                sleep 5
+              done
+              [ -n "$SELECTED_TAG" ] && break
               echo "Tag ${candidate} unavailable on GHCR, trying next..."
             done
 

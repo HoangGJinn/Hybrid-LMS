@@ -506,7 +506,19 @@ jobs:
             PREV_IMAGE_ID=$(docker inspect --format='{{.Image}}' lms-backend 2>/dev/null || true)
 
             echo "Deploying backend image tag: ${TARGET_TAG}"
-            IMAGE_TAG="${TARGET_TAG}" docker compose pull backend
+            PULL_OK=0
+            for attempt in 1 2 3; do
+              if IMAGE_TAG="${TARGET_TAG}" docker compose pull backend; then
+                PULL_OK=1
+                break
+              fi
+              echo "Pull attempt ${attempt}/3 failed, retrying in 5s..."
+              sleep 5
+            done
+            if [ "$PULL_OK" -ne 1 ]; then
+              echo "Failed to pull ${TARGET_TAG} after 3 attempts."
+              exit 1
+            fi
 
             START_OK=1
             if ! IMAGE_TAG="${TARGET_TAG}" docker compose up -d backend; then
