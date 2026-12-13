@@ -24,7 +24,7 @@ export const GradeTable = ({ columns, rows }: GradeTableProps) => {
         <thead>
           <tr className="bg-muted/40">
             <th rowSpan={2} className="min-w-52 border-b border-border px-4 py-2 text-left text-xs font-medium text-muted-foreground">
-              Sinh viên
+              Student
             </th>
             {groups.map((g) => (
               <th key={g.sectionId} colSpan={g.columns.length} className={cn(th, 'uppercase tracking-wide')}>
@@ -32,7 +32,7 @@ export const GradeTable = ({ columns, rows }: GradeTableProps) => {
               </th>
             ))}
             <th colSpan={2} className={cn(th, 'bg-muted/60 uppercase tracking-wide')}>
-              Tổng hợp
+              Summary
             </th>
           </tr>
           <tr className="bg-muted/40">
@@ -41,8 +41,8 @@ export const GradeTable = ({ columns, rows }: GradeTableProps) => {
                 {c.label}
               </th>
             ))}
-            <th className={cn(th, 'bg-muted/60')}>Quá trình</th>
-            <th className={cn(th, 'bg-muted/60')}>Kiểm tra</th>
+            <th className={cn(th, 'bg-muted/60')}>Process</th>
+            <th className={cn(th, 'bg-muted/60')}>Test</th>
           </tr>
         </thead>
         <tbody>

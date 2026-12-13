@@ -71,7 +71,7 @@ export const createLecturerClassRoutes = ({
             },
             {
               path: 'grades',
-              ...crumb('Điểm số'),
+              ...crumb('Grades'),
               ...lazyPage(() => import('./views/LecturerCourseGradesPage')),
             },
             ...tabs,

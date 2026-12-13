@@ -18,11 +18,11 @@ export const GradePagination = ({ page, limit, total, shown, onChange }: GradePa
   return (
     <div className="flex items-center justify-between px-4 py-3">
       <p className="text-xs text-muted-foreground">
-        Hiển thị {from}-{to} trên {total} sinh viên
+        Showing {from}-{to} of {total} students
       </p>
       <div className="flex gap-1.5">
         <button type="button" className={btn} disabled={page <= 1} onClick={() => onChange(page - 1)}>
-          Trước
+          Previous
         </button>
         {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
           <button
@@ -36,7 +36,7 @@ export const GradePagination = ({ page, limit, total, shown, onChange }: GradePa
           </button>
         ))}
         <button type="button" className={btn} disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
-          Sau
+          Next
         </button>
       </div>
     </div>

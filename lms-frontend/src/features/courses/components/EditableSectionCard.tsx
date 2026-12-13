@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronDown, Eye, EyeOff, Plus, Trash2 } from 'lucide-react'
+import { TITLE_MAX_LENGTH } from '@shared/constants/title-rules'
 import { cn } from '@shared/utils/cn'
 import type { Section, SectionItem } from '../types/courses.types'
 import { ActionMenu, type MenuAction } from './ActionMenu'
@@ -81,7 +82,7 @@ export const EditableSectionCard = ({
             value={section.title}
             label="section title"
             isEditable={isEditing}
-            maxLength={255}
+            maxLength={TITLE_MAX_LENGTH}
             onSave={onRename}
           />
         </h2>

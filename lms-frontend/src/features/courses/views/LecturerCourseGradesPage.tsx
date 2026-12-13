@@ -41,7 +41,7 @@ const LecturerCourseGradesPage = () => {
     <div className="space-y-4">
       <div className="grid gap-4 rounded-2xl border border-border p-4 md:grid-cols-[minmax(0,320px)_1fr] md:justify-between">
         <label className="block text-xs text-muted-foreground">
-          Lớp học phần
+          Class
           <select
             className="mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
             value={classId}
@@ -58,11 +58,11 @@ const LecturerCourseGradesPage = () => {
           </select>
         </label>
         <label className="block text-xs text-muted-foreground md:ml-auto md:w-72">
-          Tìm sinh viên
+          Search students
           <input
             type="search"
             className="mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
-            placeholder="Nhập tên hoặc MSSV"
+            placeholder="Enter name or student ID"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -74,7 +74,7 @@ const LecturerCourseGradesPage = () => {
 
       <AsyncView
         state={state}
-        empty={<EmptyState title="Chưa có dữ liệu điểm" />}
+        empty={<EmptyState title="No grade data yet" />}
       >
         {(book) => (
           <>
@@ -82,8 +82,8 @@ const LecturerCourseGradesPage = () => {
             <section className="rounded-2xl border border-border">
               <header className="flex items-center justify-between px-4 py-3">
                 <div>
-                  <h2 className="text-sm font-semibold text-foreground">Bảng điểm lớp {book.classCode}</h2>
-                  <p className="text-xs text-muted-foreground">Thang điểm 10 · "--" là chưa có điểm</p>
+                  <h2 className="text-sm font-semibold text-foreground">Gradebook for class {book.classCode}</h2>
+                  <p className="text-xs text-muted-foreground">10-point scale · "--" means no grade yet</p>
                 </div>
                 <Button
                   variant="outline"
@@ -92,16 +92,16 @@ const LecturerCourseGradesPage = () => {
                   onClick={() =>
                     exportGradebook.mutate(
                       { classId: book.classId, classCode: book.classCode },
-                      { onError: () => toast.error('Không thể xuất bảng điểm. Vui lòng thử lại.') },
+                      { onError: () => toast.error('Could not export the gradebook. Please try again.') },
                     )
                   }
                 >
                   <FileSpreadsheet />
-                  {exportGradebook.isPending ? 'Đang xuất…' : 'Xuất bảng điểm (.xlsx)'}
+                  {exportGradebook.isPending ? 'Exporting…' : 'Export gradebook (.xlsx)'}
                 </Button>
               </header>
               {book.rows.length === 0 ? (
-                <EmptyState title="Không tìm thấy sinh viên phù hợp" />
+                <EmptyState title="No matching students found" />
               ) : (
                 <GradeTable columns={book.columns} rows={book.rows} />
               )}
