@@ -19,13 +19,13 @@ const Stat = ({ label, value, unit }: StatProps) => (
 
 export const GradeStatCards = ({ summary }: { summary: GradebookSummary }) => (
   <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-    <Stat label="Sĩ số lớp" value={String(summary.studentCount)} unit="sinh viên" />
-    <Stat label="TB điểm quá trình" value={formatScore(summary.processAvg)} unit="/ 10" />
-    <Stat label="TB điểm kiểm tra" value={formatScore(summary.testAvg)} unit="/ 10" />
+    <Stat label="Class size" value={String(summary.studentCount)} unit="students" />
+    <Stat label="Avg. process score" value={formatScore(summary.processAvg)} unit="/ 10" />
+    <Stat label="Avg. test score" value={formatScore(summary.testAvg)} unit="/ 10" />
     <Stat
-      label={`Dưới ${summary.threshold.toFixed(1)}`}
+      label={`Below ${summary.threshold.toFixed(1)}`}
       value={String(summary.belowThresholdCount)}
-      unit="sinh viên cần chú ý"
+      unit="students need attention"
     />
   </div>
 );

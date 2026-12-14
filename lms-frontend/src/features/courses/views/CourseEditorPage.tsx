@@ -21,6 +21,7 @@ import {
   type NewExamInput,
 } from '@features/exams'
 import { AsyncView } from '@shared/components/AsyncView'
+import { TITLE_MAX_LENGTH } from '@shared/constants/title-rules'
 import { EmptyState } from '@shared/components/EmptyState'
 import { Button } from '@shared/components/ui/button'
 import { Input } from '@shared/components/ui/input'
@@ -404,7 +405,7 @@ const CourseEditorPage = () => {
                     <Input
                       aria-label="New section title"
                       autoFocus
-                      maxLength={255}
+                      maxLength={TITLE_MAX_LENGTH}
                       value={newTitle}
                       onChange={(e) => setNewTitle(e.target.value)}
                       className="min-w-0 flex-1"
