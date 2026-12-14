@@ -26,7 +26,7 @@ const COPY: Partial<Record<ItemType, RemoveCopy>> = {
   EXAM: {
     title: 'Delete exam?',
     consequence:
-      'will be deleted from this section, so students no longer see it. If you only want to pause it, hide it instead.',
+      'will be deleted from this section and disappear for students. An exam that students have already started cannot be deleted; hide it instead.',
     action: 'Delete exam',
   },
 };
