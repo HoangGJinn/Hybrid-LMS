@@ -1,5 +1,5 @@
 import { createBrowserRouter } from 'react-router';
-import { homeByRole } from '@core/config/navigation';
+import { landingByRole } from '@core/config/navigation';
 import AppShell from '@core/layouts/AppShell';
 import { lazyPage } from '@core/router/lazyPage';
 import { crumb } from '@core/router/route-handle';
@@ -66,7 +66,7 @@ export const router = createBrowserRouter([
             children: [
               {
                 index: true,
-                element: <RoleRedirect homeByRole={homeByRole} />,
+                element: <RoleRedirect homeByRole={landingByRole} />,
               },
               notificationsRoute,
               {

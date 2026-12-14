@@ -97,7 +97,7 @@ test.describe('Desktop 1280x720 Cross-Browser Compatibility (NFR 2.3.3.2)', () =
     await page.locator('#password').fill('Password123!');
     await page.getByRole('button', { name: /sign in/i }).click();
 
-    await expect(page).toHaveURL(/\/student$/);
+    await expect(page).toHaveURL(/\/student\/courses$/);
     await assertNoHorizontalOverflow(page);
 
     await page.goto('/student/exams');
@@ -119,7 +119,7 @@ test.describe('Desktop 1280x720 Cross-Browser Compatibility (NFR 2.3.3.2)', () =
     await page.locator('#password').fill('Password123!');
     await page.getByRole('button', { name: /sign in/i }).click();
 
-    await expect(page).toHaveURL(/\/lecturer$/);
+    await expect(page).toHaveURL(/\/lecturer\/classes$/);
     await assertNoHorizontalOverflow(page);
   });
 });
