@@ -1,24 +1,13 @@
-// import { create } from 'zustand';
-
-// interface UiState {
-//   mobileNavOpen: boolean;
-//   setMobileNavOpen: (open: boolean) => void;
-// }
-
-// export const useUiStore = create<UiState>((set) => ({
-//   mobileNavOpen: false,
-//   setMobileNavOpen: (open) => set({ mobileNavOpen: open }),
-// }));
-
-
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 
 interface UiState {
   mobileNavOpen: boolean;
   setMobileNavOpen: (open: boolean) => void;
+  /** Sidebar starts collapsed; it is reset to collapsed again on every login. */
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
+  collapseSidebar: () => void;
 }
 
 export const useUiStore = create<UiState>()(
@@ -26,12 +15,16 @@ export const useUiStore = create<UiState>()(
     (set) => ({
       mobileNavOpen: false,
       setMobileNavOpen: (open) => set({ mobileNavOpen: open }),
-      sidebarCollapsed: false,
+      sidebarCollapsed: true,
       toggleSidebar: () =>
         set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+      collapseSidebar: () => set({ sidebarCollapsed: true }),
     }),
     {
-      name: 'ui-store',
+      // New key + sessionStorage: the choice survives a reload but not a new session,
+      // and stale `sidebarCollapsed: false` values saved under the old key are ignored.
+      name: 'ui-store-session',
+      storage: createJSONStorage(() => sessionStorage),
       partialize: (s) => ({ sidebarCollapsed: s.sidebarCollapsed }),
     },
   ),

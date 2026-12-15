@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { useAuthStore } from '@core/store/useAuthStore';
+import { useUiStore } from '@core/store/useUiStore';
 import { authService } from '../api/auth.service';
 import { authKeys } from '../api/queryKeys';
 
@@ -18,6 +19,7 @@ export const useLogin = () => {
     }) => authService.login(username, password),
     onSuccess: ({ user, accessToken }) => {
       setToken(accessToken);
+      useUiStore.getState().collapseSidebar();
       queryClient.setQueryData(authKeys.me(), user);
     },
   });
@@ -31,6 +33,7 @@ export const useLoginWithGoogle = () => {
     mutationFn: (idToken: string) => authService.loginWithGoogle(idToken),
     onSuccess: ({ user, accessToken }) => {
       setToken(accessToken);
+      useUiStore.getState().collapseSidebar();
       queryClient.setQueryData(authKeys.me(), user);
     },
   });

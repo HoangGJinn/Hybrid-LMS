@@ -7,8 +7,6 @@ import { QuestionBankFacade } from './facades/question-bank.facade.js';
 import { QuestionGenerationController } from './controllers/question-generation.controller.js';
 import { QuizSessionController } from './controllers/quiz-session.controller.js';
 import { GenerationJob } from './entities/generation-job.entity.js';
-import { LlmPromptLog } from './entities/llm-prompt-log.entity.js';
-import { QuestionDistraction } from './entities/question-distraction.entity.js';
 import { QuizInstanceAnswer } from './entities/quiz-instance-answer.entity.js';
 import { QuizInstanceQuestion } from './entities/quiz-instance-question.entity.js';
 import { QuizInstance } from './entities/quiz-instance.entity.js';
@@ -26,9 +24,7 @@ import { QuizSessionService } from './services/quiz-session.service.js';
   imports: [
     TypeOrmModule.forFeature([
       GenerationJob,
-      LlmPromptLog,
       Question,
-      QuestionDistraction,
       QuestionImportBatch,
       QuestionOption,
       QuizInstanceAnswer,
