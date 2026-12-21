@@ -1,4 +1,5 @@
 import { IsEnum, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator'
+import { TITLE_MAX_LENGTH } from '../../../shared/constants/title-rules.constant.js'
 import { ItemType } from '../enums/item-type.enum.js'
 
 /** One item of a section as sent by the course editor. */
@@ -11,7 +12,7 @@ export class SaveSectionItemDto {
 
   @IsString()
   @MinLength(1)
-  @MaxLength(255)
+  @MaxLength(TITLE_MAX_LENGTH)
   readonly title: string
 
   @IsOptional()

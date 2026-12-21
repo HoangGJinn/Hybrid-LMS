@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer'
 import { IsString, MaxLength, MinLength } from 'class-validator'
+import { TITLE_MAX_LENGTH } from '../../../shared/constants/title-rules.constant.js'
 
 /** Payload to append a new section to a class. */
 export class CreateSectionDto {
@@ -8,6 +9,6 @@ export class CreateSectionDto {
   )
   @IsString()
   @MinLength(1)
-  @MaxLength(255)
+  @MaxLength(TITLE_MAX_LENGTH)
   readonly title: string
 }

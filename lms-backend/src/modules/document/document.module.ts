@@ -9,7 +9,6 @@ import { DocumentTextSegment } from './entities/document-text-segment.entity.js'
 import { Document } from './entities/document.entity.js';
 import { KcPrerequisite } from './entities/kc-prerequisite.entity.js';
 import { KnowledgeComponent } from './entities/knowledge-component.entity.js';
-import { SegmentKeyphrase } from './entities/segment-keyphrase.entity.js';
 import { SegmentKnowledgeComponent } from './entities/segment-knowledge-component.entity.js';
 import { DocumentFacade } from './facades/document.facade.js';
 import { DocumentRepository } from './repositories/document.repository.js';
@@ -24,7 +23,6 @@ import { DocumentCleanupService } from './services/document-cleanup.service.js';
       DocumentTextSegment,
       Document,
       KnowledgeComponent,
-      SegmentKeyphrase,
       SegmentKnowledgeComponent,
       KcPrerequisite,
     ]),

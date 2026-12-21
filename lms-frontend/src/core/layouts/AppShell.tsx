@@ -12,7 +12,7 @@ import { useCurrentUser, useLogout } from '@features/auth';
 import type { UserRole } from '@core/types/auth.types';
 import { NotificationBell } from '@features/notifications';
 import { useUiStore } from '@core/store/useUiStore';
-import { homeByRole, navByRole } from '@core/config/navigation';
+import { homeByRole, navByRole, type NavItem } from '@core/config/navigation';
 import { cn } from '@shared/utils/cn';
 import Breadcrumbs from './Breadcrumbs';
 import { ThemeToggle } from '@features/theme';
@@ -27,58 +27,138 @@ const initials = (name?: string) =>
     .join('')
     .toUpperCase();
 
+const SidebarLink = ({
+  item,
+  role,
+  collapsed,
+  nested = false,
+  onNavigate,
+}: {
+  item: NavItem;
+  role: UserRole;
+  collapsed: boolean;
+  nested?: boolean;
+  onNavigate?: () => void;
+}) => {
+  const { label, to, icon: Icon } = item;
+  return (
+    <NavLink
+      to={to}
+      end={to === homeByRole[role]}
+      onClick={onNavigate}
+      title={collapsed ? label : undefined}
+      aria-label={collapsed ? label : undefined}
+      className={({ isActive }) =>
+        cn(
+          'flex items-center rounded-xl font-medium no-underline transition-colors',
+          nested ? 'py-2 text-[13px]' : 'py-2.5 text-sm',
+          collapsed ? 'justify-center px-0' : 'gap-3 px-3',
+          isActive
+            ? 'bg-card text-brand shadow-sm'
+            : 'text-sidebar-foreground/80 hover:bg-white/40 hover:text-sidebar-foreground dark:hover:bg-white/10',
+        )
+      }
+    >
+      <Icon className={cn('shrink-0', nested ? 'h-3.5 w-3.5' : 'h-4 w-4')} />
+      {!collapsed && <span className="whitespace-nowrap">{label}</span>}
+    </NavLink>
+  );
+};
+
 const SidebarBody = ({
   role,
   collapsed = false,
   onNavigate,
+  onToggle,
 }: {
   role: UserRole;
   collapsed?: boolean;
   onNavigate?: () => void;
-}) => (
-  <>
-    <div
-      className={cn(
-        'flex h-14 items-center gap-3',
-        collapsed ? 'justify-center px-2' : 'px-5',
-      )}
-    >
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card text-brand shadow-sm">
-        <GraduationCap className="h-5 w-5" />
+  /** Only passed on desktop: renders the collapse/expand button at the bottom. */
+  onToggle?: () => void;
+}) => {
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
+  return (
+    <>
+      <div
+        className={cn(
+          'flex h-14 items-center gap-3',
+          collapsed ? 'justify-center px-2' : 'px-5',
+        )}
+      >
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card text-brand shadow-sm">
+          <GraduationCap className="h-5 w-5" />
+        </div>
+        {!collapsed && (
+          <span className="whitespace-nowrap text-lg font-bold">Hybrid LMS</span>
+        )}
       </div>
-      {!collapsed && (
-        <span className="whitespace-nowrap text-lg font-bold">Hybrid LMS</span>
-      )}
-    </div>
-    <nav
-      className={cn('flex-1 space-y-1 py-2', collapsed ? 'px-2' : 'px-3')}
-      aria-label="Main navigation"
-    >
-      {navByRole[role].map(({ label, to, icon: Icon }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={to === homeByRole[role]}
-          onClick={onNavigate}
-          title={collapsed ? label : undefined}
-          aria-label={collapsed ? label : undefined}
-          className={({ isActive }) =>
-            cn(
-              'flex items-center rounded-xl py-2.5 text-sm font-medium no-underline transition-colors',
-              collapsed ? 'justify-center px-0' : 'gap-3 px-3',
-              isActive
-                ? 'bg-card text-brand shadow-sm'
-                : 'text-sidebar-foreground/80 hover:bg-white/40 hover:text-sidebar-foreground dark:hover:bg-white/10',
-            )
-          }
+      <nav
+        className={cn(
+          'flex-1 space-y-1 overflow-y-auto py-2',
+          collapsed ? 'px-2' : 'px-3',
+        )}
+        aria-label="Main navigation"
+      >
+        {navByRole[role].map((item) => (
+          <div key={item.to} className="space-y-1">
+            <SidebarLink
+              item={item}
+              role={role}
+              collapsed={collapsed}
+              onNavigate={onNavigate}
+            />
+            {item.children && (
+              <div
+                className={cn(
+                  'space-y-1',
+                  collapsed
+                    ? 'border-t border-white/15 pt-1'
+                    : 'ml-5 border-l border-white/25 pl-2',
+                )}
+              >
+                {item.children.map((child) => (
+                  <SidebarLink
+                    key={child.to}
+                    item={child}
+                    role={role}
+                    collapsed={collapsed}
+                    nested
+                    onNavigate={onNavigate}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </nav>
+      {onToggle && (
+        <div
+          className={cn(
+            'border-t border-white/15 py-3',
+            collapsed ? 'px-2' : 'px-3',
+          )}
         >
-          <Icon className="h-4 w-4 shrink-0" />
-          {!collapsed && <span className="whitespace-nowrap">{label}</span>}
-        </NavLink>
-      ))}
-    </nav>
-  </>
-);
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!collapsed}
+            aria-controls="app-sidebar"
+            title={`${collapsed ? 'Mở rộng' : 'Thu gọn'} sidebar (Ctrl+B)`}
+            className={cn(
+              'flex w-full items-center rounded-xl border-0 bg-transparent py-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-white/40 hover:text-sidebar-foreground dark:hover:bg-white/10',
+              collapsed ? 'justify-center px-0' : 'gap-3 px-3',
+            )}
+          >
+            <ToggleIcon className="h-4 w-4 shrink-0" />
+            {!collapsed && <span className="whitespace-nowrap">Thu gọn</span>}
+          </button>
+        </div>
+      )}
+    </>
+  );
+};
 
 const AppShell = () => {
   const { data: user } = useCurrentUser();
@@ -103,8 +183,6 @@ const AppShell = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [toggleSidebar]);
 
-  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
-
   return (
     <div className="flex min-h-screen bg-background">
       <aside
@@ -114,7 +192,11 @@ const AppShell = () => {
           collapsed ? 'w-[72px]' : 'w-64',
         )}
       >
-        <SidebarBody role={role} collapsed={collapsed} />
+        <SidebarBody
+          role={role}
+          collapsed={collapsed}
+          onToggle={toggleSidebar}
+        />
       </aside>
 
       {mobileNavOpen && (
@@ -152,17 +234,6 @@ const AppShell = () => {
               className="rounded-md border-0 bg-transparent p-2 hover:bg-accent md:hidden"
             >
               <Menu className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-expanded={!collapsed}
-              aria-controls="app-sidebar"
-              title={`${collapsed ? 'Mở rộng' : 'Thu gọn'} sidebar (Ctrl+B)`}
-              className="hidden rounded-md border-0 bg-transparent p-2 hover:bg-accent md:inline-flex"
-            >
-              <ToggleIcon className="h-5 w-5" />
             </button>
             <span className="text-sm font-medium text-brand">
               {role === 'LECTURER' ? 'Lecturer Portal' : 'Student Portal'}

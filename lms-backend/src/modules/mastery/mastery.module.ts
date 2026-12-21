@@ -8,11 +8,10 @@ import { StudentKcMasteryHistory } from './entities/student-kc-mastery-history.e
 import { MasteryController } from './controllers/mastery.controller.js';
 import { MasteryFacade } from './facades/mastery.facade.js';
 import { MasteryService } from './services/mastery.service.js';
-import { Misconception } from './entities/misconception.entity.js';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([StudentKcMastery, Misconception, StudentAiFeedback, StudentKcMasteryHistory]),
+    TypeOrmModule.forFeature([StudentKcMastery, StudentAiFeedback, StudentKcMasteryHistory]),
     AcademicModule,
     DocumentModule,
   ],

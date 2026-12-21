@@ -546,6 +546,16 @@ describe('ExamService', () => {
       expect(mockFile.deleteFile).not.toHaveBeenCalled();
     });
 
+    it('should refuse to delete an exam that students have already started', async () => {
+      mockRepository.hasSessions.mockResolvedValue(true);
+
+      await expect(
+        service.remove(CLASS_ID, EXAM_ID, lecturer),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(mockContent.removeExamFromClass).not.toHaveBeenCalled();
+      expect(mockRepository.deleteById).not.toHaveBeenCalled();
+    });
+
     it('should treat a second delete of an already removed exam as not found', async () => {
       mockContent.removeExamFromClass.mockResolvedValue(0);
       mockContent.isExamReferenced.mockResolvedValue(true);
@@ -592,7 +602,7 @@ describe('ExamService', () => {
 
         await expect(
           service.remove(CLASS_ID, EXAM_ID, lecturer),
-        ).rejects.toBeInstanceOf(NotFoundException);
+        ).rejects.toBeInstanceOf(ConflictException);
         expect(mockRepository.deleteById).not.toHaveBeenCalled();
       });
 

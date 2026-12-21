@@ -10,6 +10,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator'
+import { TITLE_MAX_LENGTH } from '../../../shared/constants/title-rules.constant.js'
 import { SaveSectionItemDto } from './save-section-item.dto.js'
 
 /** One section (with its items) as sent by the course editor. */
@@ -19,7 +20,7 @@ export class SaveSectionDto {
 
   @IsString()
   @MinLength(1)
-  @MaxLength(255)
+  @MaxLength(TITLE_MAX_LENGTH)
   readonly title: string
 
   @IsOptional()

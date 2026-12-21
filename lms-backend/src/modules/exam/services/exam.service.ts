@@ -192,10 +192,11 @@ export class ExamService {
   }
 
   /**
-   * UC-32: removes the exam from the class's sections, so students no longer see it. The delete is soft:
-   * the section items are marked deleted (with who deleted them) and the exam, its questions, its question
-   * file and every student session are kept for 30 days; ExamCleanupService removes the exam afterwards only
-   * when nothing shows it and nobody has started it, so a student's work and score are never lost.
+   * UC-32: removes the exam from the class's sections, so students no longer see it. An exam that
+   * students have already started cannot be deleted (hide it instead). The delete is soft: the
+   * section items are marked deleted (with who deleted them) and the exam, its questions and its
+   * question file are kept for 30 days; ExamCleanupService removes the exam afterwards only when
+   * nothing shows it and nobody has started it.
    * Exception: an exam that was never put in any section and has no session is discarded right away.
    */
   async remove(
@@ -205,6 +206,11 @@ export class ExamService {
   ): Promise<void> {
     await this.academicFacade.assertCanManageClass(classId, user);
     const exam = await this.findInClass(classId, examId);
+    if (await this.examRepository.hasSessions(examId)) {
+      throw new ConflictException(
+        'Students have already started this exam, so it cannot be deleted. Hide it instead',
+      );
+    }
     const removedItems = await this.contentFacade.removeExamFromClass(
       classId,
       examId,
@@ -212,7 +218,7 @@ export class ExamService {
     );
     if (removedItems > 0) return;
     const isNeverPlaced = !(await this.contentFacade.isExamReferenced(examId));
-    if (!isNeverPlaced || (await this.examRepository.hasSessions(examId))) {
+    if (!isNeverPlaced) {
       throw new NotFoundException('Exam not found in this class');
     }
     await this.discardUnplaced(exam);

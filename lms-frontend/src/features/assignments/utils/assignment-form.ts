@@ -1,4 +1,5 @@
 import { validateAssignmentFile } from '@features/documents';
+import { TITLE_MAX_LENGTH } from '@shared/constants/title-rules';
 
 export interface AssignmentFormValues {
   title: string;
@@ -29,7 +30,10 @@ export const validateAssignmentForm = (
   values: AssignmentFormValues,
 ): AssignmentFormErrors => {
   const errors: AssignmentFormErrors = {};
-  if (values.title.trim() === '') errors.title = 'Enter a title';
+  const title = values.title.trim();
+  if (title === '') errors.title = 'Enter a title';
+  else if (title.length > TITLE_MAX_LENGTH)
+    errors.title = `The title can have at most ${TITLE_MAX_LENGTH} characters`;
   if (values.instruction.trim() === '')
     errors.instruction = 'Enter the assignment brief';
 
