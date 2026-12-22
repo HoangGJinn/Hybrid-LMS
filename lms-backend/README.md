@@ -1,114 +1,62 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# ⚙️ Hybrid LMS — Backend (`lms-backend`)
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+RESTful API server for **Hybrid LMS**, built with **NestJS 12**, **TypeORM**, **PostgreSQL 16**, and **Redis 7 + BullMQ** using a strict **Modular Monolith** architecture with **Facade** boundaries.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+For full project setup, architecture overview, and production links, see the [root README](../README.md).
 
-## Description
+## Role in the Project
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+* Serves all REST API endpoints on port `9595` (Swagger UI at `/api/docs`, health endpoint at `/api/health`).
+* Enforces authentication, portal separation (`refresh_token` vs. `admin_refresh_token`), RBAC guards, DTO validation, standardized JSON responses, and centralized Winston JSON logging.
+* Organizes business logic into **13 domain modules** communicating exclusively through facades:
+  `academic`, `assessment-generation`, `assignment`, `auth`, `calendar`, `content`, `document`, `exam`, `gradebook`, `mastery`, `roadmap`, `user`, `zalo`.
+* Provides **7 shared infrastructure modules**:
+  `audit`, `constants`, `excel`, `file`, `gemini`, `monitoring`, `notification`.
 
-## Project setup
+## Key Libraries
 
-```bash
-$ pnpm install
-```
+| Category | Packages |
+| :--- | :--- |
+| **Core Framework** | `@nestjs/core`, `@nestjs/common`, `@nestjs/platform-express`, `@nestjs/config`, `@nestjs/swagger` |
+| **Database & ORM** | `typeorm`, `@nestjs/typeorm`, `pg` |
+| **Auth & Security** | `@nestjs/jwt`, `@nestjs/passport`, `passport-jwt`, `passport-google-oauth20`, `google-auth-library`, `bcryptjs`, `cookie-parser` |
+| **Validation** | `class-validator`, `class-transformer`, `zod` |
+| **Queue & AI Integration** | `bullmq`, `ioredis` |
+| **Storage & File Processing** | `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`, `@aws-sdk/s3-presigned-post`, `exceljs`, `pdf-lib`, `archiver` |
+| **Logging** | `winston`, `winston-daily-rotate-file` |
+| **Testing & Lint** | `vitest`, `supertest`, `@nestjs/testing`, `@vitest/coverage-v8`, `oxlint` |
 
-## Compile and run the project
+## Environment Setup (`.env`)
+
+Copy the template file and fill in your values:
 
 ```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+pnpm install
+cp .env.example .env
 ```
 
-## Run tests
+| Group | Variables | Purpose |
+| :--- | :--- | :--- |
+| **App** | `NODE_ENV`, `PORT`, `FRONTEND_URL`, `ADMIN_URL` | Runtime mode, API port (`9595`), and trusted portal origins (`http://localhost:3000`, `http://localhost:3001`). |
+| **Database** | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_NAME`, `DATABASE_CA_PATH` | PostgreSQL connection settings. `DATABASE_CA_PATH` points to `ca.pem` when SSL/CA verification is required (e.g., Aiven). |
+| **Auth & Google** | `JWT_SECRET`, `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL`, `REFRESH_COOKIE_SAME_SITE`, `GOOGLE_CLIENT_ID`, `ADMIN_EMAILS` | JWT signing, token lifetimes, `httpOnly` cookie policy (`lax` locally, `none` cross-site HTTPS), Google OAuth client ID, and bootstrap admin emails. |
+| **AWS S3 Storage** | `AWS_REGION`, `S3_BUCKET_NAME`, `S3_UPLOAD_URL_TTL`, `S3_DOWNLOAD_URL_TTL` | Presigned upload/download configuration for course files and submissions. Credentials use the AWS SDK default chain (EC2 IAM Role in production, `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` locally). |
+| **Redis & Gemini AI** | `REDIS_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_RPM`, `GEMINI_TPM`, `GEMINI_RPD`, `GEMINI_FALLBACK_RPD`, `GEMINI_RATE_HEADROOM`, `GEMINI_TIER`, `GEMINI_ALLOW_REAL_CONTENT`, `GEMINI_TIMEOUT_MS`, `GEMINI_MAX_RETRIES`, `GEMINI_QUEUE_CONCURRENCY`, `GEMINI_OVERLOAD_WAIT_MS`, `GEMINI_OVERLOAD_MAX_REQUEUES` | BullMQ Redis connection and Gemini model/quota configuration. Leave `GEMINI_API_KEY` empty to disable Gemini integration. See [docs/gemini-integration.md](../docs/gemini-integration.md) for details. |
+| **Zalo Bot** | `ZALO_BOT_TOKEN`, `ZALO_MODE`, `ZALO_BOT_WEBHOOK_SECRET`, `ZALO_DEBUG` | Optional Zalo Bot notification integration (`polling` or `webhook`). |
 
-```bash
-# unit tests
-$ pnpm run test
+### Database Migrations
 
-# e2e tests
-$ pnpm run test:e2e
+Create an empty PostgreSQL database matching `DATABASE_NAME`, then execute every `.sql` file in `migrations/` in numeric order from `001-sequences.sql` through `019-student-ai-feedbacks.sql`.
 
-# test coverage
-$ pnpm run test:cov
-```
+## Scripts
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observer](https://observer.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+| Command | Description |
+| :--- | :--- |
+| `pnpm dev` | Start NestJS server in watch mode (`http://localhost:9595`). |
+| `pnpm build` | Compile TypeScript production build into `dist/`. |
+| `pnpm start:prod` | Run compiled production build (`node dist/main`). |
+| `pnpm lint` | Run Oxlint with `--deny-warnings` on `src/` and `test/`. |
+| `pnpm test` | Run unit tests via Vitest. |
+| `pnpm test:cov` | Run unit tests with v8 coverage report. |
+| `pnpm test:integration` | Run integration tests (`vitest.config.integration.ts`). |
+| `pnpm test:e2e` | Run API end-to-end tests with Supertest (`vitest.config.e2e.ts`). |
