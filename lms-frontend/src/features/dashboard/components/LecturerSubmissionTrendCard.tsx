@@ -2,15 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { cn } from '@shared/utils/cn';
 import type {
   LecturerSubmissionTrendPoint,
-  LecturerTrendDays,
+  LecturerTrendDateRange,
 } from '../types/lecturer-dashboard.types';
-import { formatShortDate, niceChartMax } from '../utils/lecturer-dashboard.utils';
+import {
+  clampTrendRange,
+  formatDisplayDate,
+  formatShortDate,
+  niceChartMax,
+  parseDateKeyParts,
+} from '../utils/lecturer-dashboard.utils';
 
-const RANGES: { value: LecturerTrendDays; label: string }[] = [
-  { value: 7, label: '7d' },
-  { value: 14, label: '14d' },
-  { value: 30, label: '30d' },
-];
+const DATE_INPUT_CLASS =
+  'h-7 rounded-[4px] border border-input bg-background px-2 text-xs tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 const DEFAULT_W = 640;
 const H = 180;
@@ -18,14 +21,18 @@ const PAD = { top: 10, right: 16, bottom: 22, left: 28 };
 
 export const LecturerSubmissionTrendCard = ({
   points,
-  days,
-  onDaysChange,
+  range,
+  onRangeChange,
+  isFetching = false,
 }: {
   points: LecturerSubmissionTrendPoint[];
-  days: LecturerTrendDays;
-  onDaysChange: (days: LecturerTrendDays) => void;
+  range: LecturerTrendDateRange;
+  onRangeChange: (range: LecturerTrendDateRange) => void;
+  isFetching?: boolean;
 }) => {
   const [hover, setHover] = useState<number | null>(null);
+  const [draftFrom, setDraftFrom] = useState<string | null>(null);
+  const [draftTo, setDraftTo] = useState<string | null>(null);
   const [width, setWidth] = useState(DEFAULT_W);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -60,10 +67,37 @@ export const LecturerSubmissionTrendCard = ({
       ? `${line('submitted')} L${x(points.length - 1)},${y(0)} L${x(0)},${y(0)} Z`
       : '';
 
-  const active = hover ?? points.length - 1;
+  const safeHover = hover !== null && hover < points.length ? hover : null;
+  const active = safeHover ?? Math.max(0, points.length - 1);
   const current = points[active];
-  const labelEvery = points.length > 14 ? 5 : points.length > 7 ? 2 : 1;
+  const maxLabels = Math.max(2, Math.floor(innerW / 56));
+  const labelEvery =
+    points.length > 1
+      ? Math.max(1, Math.ceil((points.length - 1) / Math.max(1, maxLabels - 1)))
+      : 1;
+  const minEndGap = Math.ceil(labelEvery * 0.6);
+  const spansMultipleYears = range.from.slice(0, 4) !== range.to.slice(0, 4);
   const ticks = [0, max / 2, max];
+
+  const handleFromChange = (value: string) => {
+    if (parseDateKeyParts(value)) {
+      setDraftFrom(null);
+      setDraftTo(null);
+      onRangeChange(clampTrendRange({ from: value, to: range.to }, 'from'));
+      return;
+    }
+    setDraftFrom(value);
+  };
+
+  const handleToChange = (value: string) => {
+    if (parseDateKeyParts(value)) {
+      setDraftFrom(null);
+      setDraftTo(null);
+      onRangeChange(clampTrendRange({ from: range.from, to: value }, 'to'));
+      return;
+    }
+    setDraftTo(value);
+  };
 
   return (
     <section className="flex h-full min-w-0 flex-col rounded-[5px] border bg-card">
@@ -76,31 +110,42 @@ export const LecturerSubmissionTrendCard = ({
         </div>
         <div
           role="group"
-          aria-label="Submission trend window"
-          className="inline-flex rounded-[4px] border bg-muted/50 p-0.5"
+          aria-label="Submission trend date range"
+          className="inline-flex flex-wrap items-center gap-1.5"
         >
-          {RANGES.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              aria-pressed={days === opt.value}
-              onClick={() => onDaysChange(opt.value)}
-              className={cn(
-                'rounded-[3px] border-0 px-2 py-0.5 text-xs font-medium transition-colors',
-                days === opt.value
-                  ? 'bg-card text-foreground'
-                  : 'bg-transparent text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
+          <input
+            type="date"
+            aria-label="From date"
+            value={draftFrom ?? range.from}
+            onChange={(e) => handleFromChange(e.target.value)}
+            onBlur={() => setDraftFrom(null)}
+            className={DATE_INPUT_CLASS}
+          />
+          <span aria-hidden="true" className="text-xs text-muted-foreground">
+            –
+          </span>
+          <input
+            type="date"
+            aria-label="To date"
+            value={draftTo ?? range.to}
+            onChange={(e) => handleToChange(e.target.value)}
+            onBlur={() => setDraftTo(null)}
+            className={DATE_INPUT_CLASS}
+          />
         </div>
       </header>
-      <div className="flex flex-1 flex-col p-4" ref={containerRef}>
+      <div
+        className={cn(
+          'flex flex-1 flex-col p-4 transition-opacity',
+          isFetching && 'opacity-60',
+        )}
+        ref={containerRef}
+      >
         {!hasData ? (
           <p className="m-auto py-8 text-center text-[13px] text-muted-foreground">
-            0 submissions or grading events in the last {days} days.
+            {range.from === range.to
+              ? `0 submissions or grading events on ${formatDisplayDate(range.from)}.`
+              : `0 submissions or grading events from ${formatDisplayDate(range.from)} to ${formatDisplayDate(range.to)}.`}
           </p>
         ) : (
           <>
@@ -108,7 +153,9 @@ export const LecturerSubmissionTrendCard = ({
               {current && (
                 <>
                   <span className="font-medium text-foreground">
-                    {formatShortDate(current.date)}
+                    {spansMultipleYears
+                      ? formatDisplayDate(current.date)
+                      : formatShortDate(current.date)}
                   </span>
                   {', '}
                   {current.submitted} submitted, {current.graded} graded
@@ -143,32 +190,55 @@ export const LecturerSubmissionTrendCard = ({
                   </text>
                 </g>
               ))}
-              {area && <path d={area} fill="hsl(var(--brand))" opacity="0.1" />}
-              <path
-                d={line('graded')}
-                fill="none"
-                stroke="hsl(var(--muted-foreground))"
-                strokeWidth="1.5"
-                strokeDasharray="4 3"
-              />
-              <path
-                d={line('submitted')}
-                fill="none"
-                stroke="hsl(var(--brand))"
-                strokeWidth="2"
-              />
-              {hover !== null && current && (
+              {points.length === 1 && current ? (
+                <>
+                  <circle
+                    data-testid="trend-single-graded-point"
+                    cx={x(0)}
+                    cy={y(current.graded)}
+                    r="3.5"
+                    fill="hsl(var(--card))"
+                    stroke="hsl(var(--muted-foreground))"
+                    strokeWidth="1.5"
+                  />
+                  <circle
+                    data-testid="trend-single-submitted-point"
+                    cx={x(0)}
+                    cy={y(current.submitted)}
+                    r="4"
+                    fill="hsl(var(--brand))"
+                  />
+                </>
+              ) : (
+                <>
+                  {area && <path d={area} fill="hsl(var(--brand))" opacity="0.1" />}
+                  <path
+                    d={line('graded')}
+                    fill="none"
+                    stroke="hsl(var(--muted-foreground))"
+                    strokeWidth="1.5"
+                    strokeDasharray="4 3"
+                  />
+                  <path
+                    d={line('submitted')}
+                    fill="none"
+                    stroke="hsl(var(--brand))"
+                    strokeWidth="2"
+                  />
+                </>
+              )}
+              {safeHover !== null && current && (
                 <>
                   <line
-                    x1={x(hover)}
-                    x2={x(hover)}
+                    x1={x(safeHover)}
+                    x2={x(safeHover)}
                     y1={PAD.top}
                     y2={y(0)}
                     stroke="hsl(var(--foreground))"
                     strokeOpacity="0.25"
                   />
                   <circle
-                    cx={x(hover)}
+                    cx={x(safeHover)}
                     cy={y(current.graded)}
                     r="3"
                     fill="hsl(var(--card))"
@@ -176,29 +246,39 @@ export const LecturerSubmissionTrendCard = ({
                     strokeWidth="1.5"
                   />
                   <circle
-                    cx={x(hover)}
+                    cx={x(safeHover)}
                     cy={y(current.submitted)}
                     r="3.5"
                     fill="hsl(var(--brand))"
                   />
                 </>
               )}
-              {points.map((p, i) =>
-                i % labelEvery === 0 || i === points.length - 1 ? (
+              {points.map((p, i) => {
+                const isFirst = i === 0;
+                const isLast = i === points.length - 1;
+                const showLabel =
+                  isFirst ||
+                  isLast ||
+                  (i % labelEvery === 0 && points.length - 1 - i >= minEndGap);
+                if (!showLabel) return null;
+                let textAnchor: 'start' | 'middle' | 'end' = 'middle';
+                if (points.length > 1) {
+                  if (isFirst) textAnchor = 'start';
+                  else if (isLast) textAnchor = 'end';
+                }
+                return (
                   <text
                     key={p.date}
                     x={x(i)}
                     y={H - 6}
-                    textAnchor={
-                      i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'
-                    }
+                    textAnchor={textAnchor}
                     fontSize="10"
                     fill="hsl(var(--muted-foreground))"
                   >
                     {formatShortDate(p.date)}
                   </text>
-                ) : null,
-              )}
+                );
+              })}
               {points.map((p, i) => {
                 const left =
                   points.length === 1

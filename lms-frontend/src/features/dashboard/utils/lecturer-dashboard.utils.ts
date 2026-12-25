@@ -1,4 +1,12 @@
-import type { LecturerDashboardOverview } from '../types/lecturer-dashboard.types';
+import type {
+  LecturerDashboardOverview,
+  LecturerTrendDateRange,
+} from '../types/lecturer-dashboard.types';
+
+export const DEFAULT_TREND_DAYS = 14;
+export const MAX_TREND_RANGE_DAYS = 366;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export type AttentionSeverity = 'error' | 'warning' | 'ok';
 
@@ -125,6 +133,89 @@ export const formatShortDate = (iso: string): string => {
   const parts = iso.split('-');
   if (parts.length !== 3 || !parts[1] || !parts[2]) return iso;
   return `${parts[2]}/${parts[1]}`;
+};
+
+/** Formats YYYY-MM-DD as DD/MM/YYYY. */
+export const formatDisplayDate = (iso: string): string => {
+  const parts = iso.split('-');
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return iso;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+};
+
+/** Formats a Date as a local calendar YYYY-MM-DD key. */
+export const toLocalDateKey = (date: Date): string => {
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+/** Parses and validates a strict calendar YYYY-MM-DD string. */
+export const parseDateKeyParts = (
+  iso: string,
+): { year: number; month: number; day: number } | null => {
+  if (!DATE_KEY_PATTERN.test(iso)) return null;
+  const [year, month, day] = iso.split('-').map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  if (
+    utc.getUTCFullYear() !== year ||
+    utc.getUTCMonth() + 1 !== month ||
+    utc.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { year, month, day };
+};
+
+const toUtcMs = (iso: string): number => {
+  const parts = parseDateKeyParts(iso);
+  if (!parts) return Number.NaN;
+  return Date.UTC(parts.year, parts.month - 1, parts.day);
+};
+
+/** Adds whole calendar days to a YYYY-MM-DD key using UTC arithmetic. */
+export const addDaysToDateKey = (iso: string, deltaDays: number): string => {
+  const ms = toUtcMs(iso);
+  if (Number.isNaN(ms)) return iso;
+  return new Date(ms + deltaDays * DAY_MS).toISOString().slice(0, 10);
+};
+
+/** Counts calendar days covered by [from, to] inclusive. */
+export const countInclusiveDays = (from: string, to: string): number => {
+  const fromMs = toUtcMs(from);
+  const toMs = toUtcMs(to);
+  if (Number.isNaN(fromMs) || Number.isNaN(toMs)) return 0;
+  return Math.round((toMs - fromMs) / DAY_MS) + 1;
+};
+
+/** Returns the default trailing date range ending today (local calendar). */
+export const getDefaultTrendRange = (
+  days: number = DEFAULT_TREND_DAYS,
+  now: Date = new Date(),
+): LecturerTrendDateRange => {
+  const to = toLocalDateKey(now);
+  const from = addDaysToDateKey(to, -(Math.max(1, days) - 1));
+  return { from, to };
+};
+
+/** Normalizes user-picked range around the changed bound (`anchor`) and caps span at 366 days. */
+export const clampTrendRange = (
+  next: LecturerTrendDateRange,
+  anchor: 'from' | 'to',
+): LecturerTrendDateRange => {
+  let { from, to } = next;
+  if (from > to) {
+    if (anchor === 'from') to = from;
+    else from = to;
+  }
+  if (countInclusiveDays(from, to) > MAX_TREND_RANGE_DAYS) {
+    if (anchor === 'from') {
+      to = addDaysToDateKey(from, MAX_TREND_RANGE_DAYS - 1);
+    } else {
+      from = addDaysToDateKey(to, -(MAX_TREND_RANGE_DAYS - 1));
+    }
+  }
+  return { from, to };
 };
 
 /** Compact age label relative to `nowMs`. */

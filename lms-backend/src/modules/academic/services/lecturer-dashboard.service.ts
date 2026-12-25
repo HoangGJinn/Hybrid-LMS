@@ -8,7 +8,10 @@ import type {
   LecturerAttentionAssignmentItem,
   LecturerAttentionClassItem,
   LecturerDashboardOverview,
+  LecturerDashboardSemesterOption,
+  LecturerScoreClassOption,
   LecturerScoreDistribution,
+  LecturerTrendRangeQuery,
   LecturerUpcomingEventItem,
   ScoreBucketLabel,
   ScoreDistributionBucket,
@@ -16,6 +19,7 @@ import type {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const OVERDUE_GRADING_MS = 48 * 60 * 60 * 1000;
 const RECENT_CLOSED_DAYS = 7;
 const DUE_SOON_HOURS = 48;
@@ -26,6 +30,7 @@ const UPCOMING_LIMIT = 8;
 
 export const ALLOWED_TREND_DAYS = [7, 14, 30] as const;
 export const DEFAULT_TREND_DAYS = 14;
+export const MAX_TREND_RANGE_DAYS = 366;
 export const SCORE_BUCKETS: readonly ScoreBucketLabel[] = [
   '<5',
   '5-6.5',
@@ -37,16 +42,88 @@ export const SCORE_BUCKETS: readonly ScoreBucketLabel[] = [
 const toVietnamDateKey = (date: Date): string =>
   new Date(date.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
 
-const getStartOfVietnamDay = (now: Date): Date => {
-  const vnTime = new Date(now.getTime() + VN_OFFSET_MS);
-  vnTime.setUTCHours(0, 0, 0, 0);
-  return new Date(vnTime.getTime() - VN_OFFSET_MS);
+const parseDateKey = (raw?: string): string | undefined => {
+  const value = raw?.trim();
+  if (!value || !DATE_KEY_PATTERN.test(value)) return undefined;
+  const [year, month, day] = value.split('-').map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  if (
+    utc.getUTCFullYear() !== year ||
+    utc.getUTCMonth() + 1 !== month ||
+    utc.getUTCDate() !== day
+  ) {
+    return undefined;
+  }
+  return value;
 };
+
+const startOfVietnamDateKey = (dateKey: string): Date =>
+  new Date(`${dateKey}T00:00:00.000+07:00`);
+
+const addDaysToDateKey = (dateKey: string, deltaDays: number): string =>
+  toVietnamDateKey(
+    new Date(startOfVietnamDateKey(dateKey).getTime() + deltaDays * DAY_MS),
+  );
+
+const countInclusiveDays = (fromKey: string, toKey: string): number =>
+  Math.round(
+    (startOfVietnamDateKey(toKey).getTime() -
+      startOfVietnamDateKey(fromKey).getTime()) /
+      DAY_MS,
+  ) + 1;
 
 const normalizeTrendDays = (days: number | undefined): number =>
   (ALLOWED_TREND_DAYS as readonly number[]).includes(days ?? -1)
     ? (days as number)
     : DEFAULT_TREND_DAYS;
+
+interface ResolvedTrendRange {
+  readonly fromKey: string;
+  readonly toKey: string;
+  readonly trendFrom: Date;
+  readonly trendToExclusive: Date;
+  readonly dayCount: number;
+}
+
+const resolveTrendRange = (
+  now: Date,
+  range?: LecturerTrendRangeQuery,
+): ResolvedTrendRange => {
+  const todayKey = toVietnamDateKey(now);
+  const rawFrom = parseDateKey(range?.from);
+  const rawTo = parseDateKey(range?.to);
+  let fromKey: string;
+  let toKey: string;
+
+  if (rawFrom && rawTo) {
+    [fromKey, toKey] = rawFrom > rawTo ? [rawTo, rawFrom] : [rawFrom, rawTo];
+    if (countInclusiveDays(fromKey, toKey) > MAX_TREND_RANGE_DAYS) {
+      fromKey = addDaysToDateKey(toKey, -(MAX_TREND_RANGE_DAYS - 1));
+    }
+  } else if (rawFrom) {
+    fromKey = rawFrom;
+    toKey = rawFrom > todayKey ? rawFrom : todayKey;
+    if (countInclusiveDays(fromKey, toKey) > MAX_TREND_RANGE_DAYS) {
+      toKey = addDaysToDateKey(fromKey, MAX_TREND_RANGE_DAYS - 1);
+    }
+  } else if (rawTo) {
+    toKey = rawTo;
+    fromKey = addDaysToDateKey(toKey, -(DEFAULT_TREND_DAYS - 1));
+  } else {
+    const trendDays = normalizeTrendDays(range?.days);
+    toKey = todayKey;
+    fromKey = addDaysToDateKey(todayKey, -(trendDays - 1));
+  }
+
+  const trendFrom = startOfVietnamDateKey(fromKey);
+  const trendToExclusive = new Date(
+    startOfVietnamDateKey(toKey).getTime() + DAY_MS,
+  );
+  const dayCount = Math.round(
+    (trendToExclusive.getTime() - trendFrom.getTime()) / DAY_MS,
+  );
+  return { fromKey, toKey, trendFrom, trendToExclusive, dayCount };
+};
 
 const toMs = (d: Date | string): number =>
   d instanceof Date ? d.getTime() : new Date(d).getTime();
@@ -61,18 +138,39 @@ const buildHistogram = (
 
 const buildScoreDistribution = (
   rows: LecturerScoreBucketRow[],
+  semesters: LecturerDashboardSemesterOption[],
+  classes: LecturerScoreClassOption[],
 ): LecturerScoreDistribution => {
   const overallMap = new Map<ScoreBucketLabel, number>();
+  const bySemesterMap = new Map<string, Map<ScoreBucketLabel, number>>();
   const byClassMap = new Map<string, Map<ScoreBucketLabel, number>>();
 
   for (const row of rows) {
     overallMap.set(row.bucket, (overallMap.get(row.bucket) ?? 0) + row.count);
+    if (row.semesterId) {
+      let semMap = bySemesterMap.get(row.semesterId);
+      if (!semMap) {
+        semMap = new Map<ScoreBucketLabel, number>();
+        bySemesterMap.set(row.semesterId, semMap);
+      }
+      semMap.set(row.bucket, (semMap.get(row.bucket) ?? 0) + row.count);
+    }
     let classMap = byClassMap.get(row.classId);
     if (!classMap) {
       classMap = new Map<ScoreBucketLabel, number>();
       byClassMap.set(row.classId, classMap);
     }
     classMap.set(row.bucket, (classMap.get(row.bucket) ?? 0) + row.count);
+  }
+
+  const bySemester: Record<string, ScoreDistributionBucket[]> = {};
+  for (const sem of semesters) {
+    bySemester[sem.id] = buildHistogram(bySemesterMap.get(sem.id) ?? new Map());
+  }
+  for (const [semesterId, map] of bySemesterMap.entries()) {
+    if (!bySemester[semesterId]) {
+      bySemester[semesterId] = buildHistogram(map);
+    }
   }
 
   const byClass: Record<string, ScoreDistributionBucket[]> = {};
@@ -82,7 +180,10 @@ const buildScoreDistribution = (
 
   return {
     overall: buildHistogram(overallMap),
+    bySemester,
     byClass,
+    semesters,
+    classes,
   };
 };
 
@@ -153,11 +254,10 @@ export class LecturerDashboardService {
   async getOverview(
     lecturerId: string,
     now: Date = new Date(),
-    days?: number,
+    range?: LecturerTrendRangeQuery,
   ): Promise<LecturerDashboardOverview> {
-    const trendDays = normalizeTrendDays(days);
-    const startOfToday = getStartOfVietnamDay(now);
-    const trendFrom = new Date(startOfToday.getTime() - (trendDays - 1) * DAY_MS);
+    const { fromKey, toKey, trendFrom, trendToExclusive, dayCount } =
+      resolveTrendRange(now, range);
     const activeSince = new Date(now.getTime() - ACTIVE_WINDOW_DAYS * DAY_MS);
     const overdueCutoff = new Date(now.getTime() - OVERDUE_GRADING_MS);
     const recentClosedCutoff = new Date(
@@ -188,6 +288,7 @@ export class LecturerDashboardService {
         now,
         activeSince,
         trendFrom,
+        trendToExclusive,
       ),
     ]);
 
@@ -216,7 +317,7 @@ export class LecturerDashboardService {
       .sort((a, b) => a.classCode.localeCompare(b.classCode));
 
     const byDate = new Map(analyticsAndAtRisk.trend.map((r) => [r.date, r]));
-    const submissionsByDay = Array.from({ length: trendDays }, (_, index) => {
+    const submissionsByDay = Array.from({ length: dayCount }, (_, index) => {
       const date = toVietnamDateKey(
         new Date(trendFrom.getTime() + index * DAY_MS),
       );
@@ -278,7 +379,9 @@ export class LecturerDashboardService {
         unconfiguredClassesCount: unconfiguredAll.length,
       },
       trends: {
-        days: trendDays,
+        days: dayCount,
+        from: fromKey,
+        to: toKey,
         submissionsByDay,
       },
       upcomingEvents,
@@ -286,6 +389,8 @@ export class LecturerDashboardService {
       gradingQueue: gradingOverview.gradingQueue,
       scoreDistribution: buildScoreDistribution(
         analyticsAndAtRisk.scoreBuckets,
+        analyticsAndAtRisk.scoreSemesters,
+        analyticsAndAtRisk.scoreClasses,
       ),
       atRiskStudents: analyticsAndAtRisk.atRiskStudents,
     };
