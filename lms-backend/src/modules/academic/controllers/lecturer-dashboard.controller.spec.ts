@@ -31,24 +31,33 @@ describe('LecturerDashboardController', () => {
     expect(mockService.getOverview).toHaveBeenCalledWith(
       'lec-1',
       expect.any(Date),
-      30,
+      { days: 30, from: undefined, to: undefined },
     );
   });
 
-  it('passes undefined when days is omitted or non-numeric', async () => {
+  it('forwards trimmed from and to date range parameters', async () => {
+    await controller.getOverview(lecturer, undefined, ' 2026-11-01 ', '2026-11-15');
+    expect(mockService.getOverview).toHaveBeenCalledWith(
+      'lec-1',
+      expect.any(Date),
+      { days: undefined, from: '2026-11-01', to: '2026-11-15' },
+    );
+  });
+
+  it('passes undefined when days, from, or to are omitted or non-numeric', async () => {
     await controller.getOverview(lecturer);
-    await controller.getOverview(lecturer, '7abc');
+    await controller.getOverview(lecturer, '7abc', '  ', '');
     expect(mockService.getOverview).toHaveBeenNthCalledWith(
       1,
       'lec-1',
       expect.any(Date),
-      undefined,
+      { days: undefined, from: undefined, to: undefined },
     );
     expect(mockService.getOverview).toHaveBeenNthCalledWith(
       2,
       'lec-1',
       expect.any(Date),
-      undefined,
+      { days: undefined, from: undefined, to: undefined },
     );
   });
 });

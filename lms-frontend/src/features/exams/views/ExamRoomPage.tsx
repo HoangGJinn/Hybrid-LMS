@@ -217,7 +217,7 @@ const LobbyView = ({
           <div className="flex items-center gap-2">
             <StatusBadge status={lobby.status} />
             <Button variant="outline" size="sm" asChild>
-              <Link to={`/student/courses/${lobby.classId}/content`}>
+              <Link to={`/student/courses/${lobby.classId}`}>
                 <ArrowLeft className="mr-1.5 h-4 w-4" />
                 Back to course
               </Link>

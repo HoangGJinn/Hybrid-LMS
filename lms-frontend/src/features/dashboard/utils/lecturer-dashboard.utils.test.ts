@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { LecturerDashboardOverview } from '../types/lecturer-dashboard.types';
 import {
+  MAX_TREND_RANGE_DAYS,
   buildLecturerAttentionChecks,
+  clampTrendRange,
+  countInclusiveDays,
+  formatDisplayDate,
   formatRelativeAge,
   formatShortDate,
+  getDefaultTrendRange,
   niceChartMax,
+  toLocalDateKey,
 } from './lecturer-dashboard.utils';
 
 const makeOverview = (
@@ -35,11 +41,22 @@ const makeOverview = (
     unconfiguredClasses: [],
     unconfiguredClassesCount: 0,
   },
-  trends: { days: 14, submissionsByDay: [] },
+  trends: {
+    days: 14,
+    from: '2026-11-10',
+    to: '2026-11-23',
+    submissionsByDay: [],
+  },
   upcomingEvents: [],
   classes: [],
   gradingQueue: [],
-  scoreDistribution: { overall: [], byClass: {} },
+  scoreDistribution: {
+    overall: [],
+    bySemester: {},
+    byClass: {},
+    semesters: [],
+    classes: [],
+  },
   atRiskStudents: [],
   ...overrides,
 });
@@ -115,9 +132,46 @@ describe('lecturer-dashboard utilities', () => {
       expect(ceiling % 2).toBe(0);
     }
     expect(formatShortDate('2026-11-08')).toBe('08/11');
+    expect(formatDisplayDate('2026-11-08')).toBe('08/11/2026');
     const now = new Date('2026-11-23T12:00:00Z').getTime();
     expect(formatRelativeAge('2026-11-21T12:00:00Z', now)).toBe('2d ago');
     expect(formatRelativeAge('2026-11-23T09:00:00Z', now)).toBe('3h ago');
     expect(formatRelativeAge(null, now)).toBe('—');
+  });
+
+  it('computes default, inclusive counts, and clamped date ranges', () => {
+    const localNow = new Date(2026, 10, 23, 15, 30);
+    expect(toLocalDateKey(localNow)).toBe('2026-11-23');
+    expect(getDefaultTrendRange(14, localNow)).toEqual({
+      from: '2026-11-10',
+      to: '2026-11-23',
+    });
+    expect(countInclusiveDays('2026-11-10', '2026-11-23')).toBe(14);
+    expect(countInclusiveDays('2026-11-23', '2026-11-23')).toBe(1);
+
+    expect(
+      clampTrendRange({ from: '2026-11-20', to: '2026-11-15' }, 'from'),
+    ).toEqual({ from: '2026-11-20', to: '2026-11-20' });
+    expect(
+      clampTrendRange({ from: '2026-11-20', to: '2026-11-15' }, 'to'),
+    ).toEqual({ from: '2026-11-15', to: '2026-11-15' });
+
+    const clampedByTo = clampTrendRange(
+      { from: '2024-01-01', to: '2026-11-23' },
+      'to',
+    );
+    expect(clampedByTo.to).toBe('2026-11-23');
+    expect(countInclusiveDays(clampedByTo.from, clampedByTo.to)).toBe(
+      MAX_TREND_RANGE_DAYS,
+    );
+
+    const clampedByFrom = clampTrendRange(
+      { from: '2024-01-01', to: '2026-11-23' },
+      'from',
+    );
+    expect(clampedByFrom.from).toBe('2024-01-01');
+    expect(countInclusiveDays(clampedByFrom.from, clampedByFrom.to)).toBe(
+      MAX_TREND_RANGE_DAYS,
+    );
   });
 });

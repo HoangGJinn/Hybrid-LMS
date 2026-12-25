@@ -4,7 +4,9 @@ import { EntityManager } from 'typeorm';
 import type {
   LecturerAtRiskStudentItem,
   LecturerClassHealthItem,
+  LecturerDashboardSemesterOption,
   LecturerGradingQueueItem,
+  LecturerScoreClassOption,
   LecturerSubmissionTrendPoint,
   ScoreBucketLabel,
 } from '../types/lecturer-dashboard-overview.type.js';
@@ -45,6 +47,7 @@ export interface LecturerGradingOverviewResult {
 
 export interface LecturerScoreBucketRow {
   readonly classId: string;
+  readonly semesterId: string | null;
   readonly bucket: ScoreBucketLabel;
   readonly count: number;
 }
@@ -52,6 +55,8 @@ export interface LecturerScoreBucketRow {
 export interface LecturerAnalyticsAndAtRiskResult {
   readonly trend: LecturerSubmissionTrendPoint[];
   readonly scoreBuckets: LecturerScoreBucketRow[];
+  readonly scoreSemesters: LecturerDashboardSemesterOption[];
+  readonly scoreClasses: LecturerScoreClassOption[];
   readonly atRiskStudents: LecturerAtRiskStudentItem[];
 }
 
@@ -465,6 +470,7 @@ export class LecturerDashboardRepository {
     now: Date,
     inactiveCutoff: Date,
     trendFrom: Date,
+    trendToExclusive: Date,
     atRiskLimit = 8,
   ): Promise<LecturerAnalyticsAndAtRiskResult> {
     const rows = (await this.em.query(
@@ -502,7 +508,7 @@ export class LecturerDashboardRepository {
            to_char(submitted_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS date,
            COUNT(*)::int AS cnt
          FROM lecturer_events
-         WHERE submitted_at >= $4
+         WHERE submitted_at >= $4 AND submitted_at < $5
          GROUP BY 1
        ),
        graded_daily AS (
@@ -510,7 +516,7 @@ export class LecturerDashboardRepository {
            to_char(graded_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS date,
            COUNT(*)::int AS cnt
          FROM lecturer_events
-         WHERE graded_at >= $4
+         WHERE graded_at >= $4 AND graded_at < $5
          GROUP BY 1
        ),
        trend_dates AS (
@@ -528,21 +534,45 @@ export class LecturerDashboardRepository {
          LEFT JOIN graded_daily g ON g.date = d.date
          ORDER BY d.date ASC
        ),
+       lecturer_all_classes AS (
+         SELECT
+           c.id,
+           c.class_code AS "classCode",
+           c.name,
+           c.semester_id AS "semesterId",
+           COALESCE(sem.semester_code, '') AS "semesterCode",
+           COALESCE(sem.name, '') AS "semesterName",
+           sem.start_date AS "semesterStartDate"
+         FROM classes c
+         LEFT JOIN semesters sem ON sem.id = c.semester_id
+         WHERE c.lecturer_id = $1 AND c.deleted_at IS NULL
+       ),
+       score_semesters AS (
+         SELECT DISTINCT
+           "semesterId" AS id,
+           "semesterCode",
+           "semesterName" AS name,
+           "semesterStartDate"
+         FROM lecturer_all_classes
+         WHERE "semesterId" IS NOT NULL
+       ),
        graded_scores AS (
-         SELECT ala.class_id, asub.score::float8 AS score
+         SELECT la.class_id, lac."semesterId" AS semester_id, asub.score::float8 AS score
          FROM assignment_submissions asub
-         INNER JOIN active_lecturer_assignments ala ON ala.assignment_id = asub.assignment_id
+         INNER JOIN lecturer_assignments la ON la.assignment_id = asub.assignment_id
+         INNER JOIN lecturer_all_classes lac ON lac.id = la.class_id
          WHERE asub.score IS NOT NULL
          UNION ALL
-         SELECT es.class_id, exs.score::float8 AS score
+         SELECT es.class_id, lac."semesterId" AS semester_id, exs.score::float8 AS score
          FROM exam_sessions exs
          INNER JOIN exam_schedules es ON es.id = exs.exam_schedule_id
-         INNER JOIN classes c ON c.id = es.class_id
-         WHERE c.lecturer_id = $1 AND c.deleted_at IS NULL AND c.is_active = true AND exs.score IS NOT NULL
+         INNER JOIN lecturer_all_classes lac ON lac.id = es.class_id
+         WHERE exs.status::text <> 'CANCELLED' AND exs.score IS NOT NULL
        ),
        score_buckets AS (
          SELECT
            class_id AS "classId",
+           semester_id AS "semesterId",
            CASE
              WHEN score < 5 THEN '<5'
              WHEN score < 6.5 THEN '5-6.5'
@@ -552,7 +582,7 @@ export class LecturerDashboardRepository {
            END AS bucket,
            COUNT(*)::int AS count
          FROM graded_scores
-         GROUP BY 1, 2
+         GROUP BY 1, 2, 3
        ),
        class_past_assignments AS (
          SELECT ala.class_id, ala.assignment_id
@@ -621,16 +651,20 @@ export class LecturerDashboardRepository {
             OR ("avgScore" IS NOT NULL AND "avgScore" < 5.0)
             OR ("lastSeenAt" IS NOT NULL AND "lastSeenAt" < $3)
          ORDER BY "missedAssignmentsCount" DESC, "avgScore" ASC NULLS LAST, "daysInactive" DESC NULLS LAST
-         LIMIT $5
+         LIMIT $6
        )
        SELECT
          COALESCE((SELECT json_agg(tr ORDER BY tr.date ASC) FROM trend_rows tr), '[]'::json) AS trend,
          COALESCE((SELECT json_agg(sb) FROM score_buckets sb), '[]'::json) AS "scoreBuckets",
+         COALESCE((SELECT json_agg(json_build_object('id', ss.id, 'semesterCode', ss."semesterCode", 'name', ss.name) ORDER BY ss."semesterStartDate" DESC NULLS LAST, ss."semesterCode" DESC) FROM score_semesters ss), '[]'::json) AS "scoreSemesters",
+         COALESCE((SELECT json_agg(json_build_object('id', sc.id, 'classCode', sc."classCode", 'name', sc.name, 'semesterId', sc."semesterId") ORDER BY sc."classCode" ASC) FROM lecturer_all_classes sc), '[]'::json) AS "scoreClasses",
          COALESCE((SELECT json_agg(fs ORDER BY fs."missedAssignmentsCount" DESC, fs."avgScore" ASC NULLS LAST, fs."daysInactive" DESC NULLS LAST) FROM flagged_students fs), '[]'::json) AS "atRiskStudents"`,
-      [lecturerId, now, inactiveCutoff, trendFrom, atRiskLimit],
+      [lecturerId, now, inactiveCutoff, trendFrom, trendToExclusive, atRiskLimit],
     )) as Array<{
       trend: LecturerSubmissionTrendPoint[];
       scoreBuckets: LecturerScoreBucketRow[];
+      scoreSemesters: LecturerDashboardSemesterOption[];
+      scoreClasses: LecturerScoreClassOption[];
       atRiskStudents: Array<
         Omit<LecturerAtRiskStudentItem, 'lastSeenAt'> & {
           lastSeenAt: Date | string | null;
@@ -640,12 +674,20 @@ export class LecturerDashboardRepository {
 
     const row = rows[0];
     if (!row) {
-      return { trend: [], scoreBuckets: [], atRiskStudents: [] };
+      return {
+        trend: [],
+        scoreBuckets: [],
+        scoreSemesters: [],
+        scoreClasses: [],
+        atRiskStudents: [],
+      };
     }
 
     return {
       trend: row.trend,
       scoreBuckets: row.scoreBuckets,
+      scoreSemesters: row.scoreSemesters,
+      scoreClasses: row.scoreClasses,
       atRiskStudents: row.atRiskStudents.map((s) => {
         let lastSeenAt: Date | null = null;
         if (s.lastSeenAt !== null) {

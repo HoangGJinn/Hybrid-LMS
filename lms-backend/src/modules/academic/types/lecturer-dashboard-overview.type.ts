@@ -50,8 +50,16 @@ export interface LecturerSubmissionTrendPoint {
   readonly graded: number;
 }
 
+export interface LecturerTrendRangeQuery {
+  readonly days?: number;
+  readonly from?: string;
+  readonly to?: string;
+}
+
 export interface LecturerDashboardTrends {
   readonly days: number;
+  readonly from: string;
+  readonly to: string;
   readonly submissionsByDay: LecturerSubmissionTrendPoint[];
 }
 
@@ -108,9 +116,25 @@ export interface ScoreDistributionBucket {
   readonly count: number;
 }
 
+export interface LecturerDashboardSemesterOption {
+  readonly id: string;
+  readonly semesterCode: string;
+  readonly name: string;
+}
+
+export interface LecturerScoreClassOption {
+  readonly id: string;
+  readonly classCode: string;
+  readonly name: string;
+  readonly semesterId: string | null;
+}
+
 export interface LecturerScoreDistribution {
   readonly overall: ScoreDistributionBucket[];
+  readonly bySemester: Record<string, ScoreDistributionBucket[]>;
   readonly byClass: Record<string, ScoreDistributionBucket[]>;
+  readonly semesters: LecturerDashboardSemesterOption[];
+  readonly classes: LecturerScoreClassOption[];
 }
 
 export interface LecturerAtRiskStudentItem {

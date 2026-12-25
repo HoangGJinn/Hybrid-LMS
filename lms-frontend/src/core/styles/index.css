@@ -6,6 +6,7 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     /* Brand: blue #04548F; page background #E9E9E9; links #1565C0 */
     --primary: 205 95% 29%;
     --primary-foreground: 0 0% 100%;
@@ -41,6 +42,7 @@
 
 @layer base {
   .dark {
+    color-scheme: dark;
     --primary: 205 90% 36%;
     --primary-foreground: 0 0% 100%;
     --brand: 205 90% 72%;             /* light blue tint for links on dark surfaces */

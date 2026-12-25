@@ -6,28 +6,30 @@ import {
   mockClasses,
   mockExamSchedules,
   mockRoster,
+  mockSemesters,
   mockSubmissions,
 } from '@core/mocks';
 import type {
   LecturerDashboardOverview,
-  LecturerTrendDays,
+  LecturerTrendDateRange,
   ScoreDistributionBucket,
 } from '../types/lecturer-dashboard.types';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import {
+  addDaysToDateKey,
+  countInclusiveDays,
+} from '../utils/lecturer-dashboard.utils';
 
 const buildMockOverview = (
-  days: LecturerTrendDays,
+  range: LecturerTrendDateRange,
 ): LecturerDashboardOverview => {
-  const now = new Date();
   const activeClasses = mockClasses.filter((c) => c.isActive !== false);
   const classIds = new Set(activeClasses.map((c) => c.id));
   const classById = new Map(activeClasses.map((c) => [c.id, c]));
 
   const pendingSubs = mockSubmissions.filter((s) => s.score === null);
-  const submissionsByDay = Array.from({ length: days }, (_, index) => {
-    const d = new Date(now.getTime() - (days - 1 - index) * DAY_MS);
-    const date = d.toISOString().slice(0, 10);
+  const dayCount = Math.max(1, countInclusiveDays(range.from, range.to));
+  const submissionsByDay = Array.from({ length: dayCount }, (_, index) => {
+    const date = addDaysToDateKey(range.from, index);
     return {
       date,
       submitted: index % 3 === 0 ? 4 : index % 2 === 0 ? 2 : 1,
@@ -44,8 +46,12 @@ const buildMockOverview = (
   ];
 
   const byClass: Record<string, ScoreDistributionBucket[]> = {};
-  for (const c of activeClasses) {
+  for (const c of mockClasses) {
     byClass[c.id] = buckets([2, 4, 11, 8, 5]);
+  }
+  const bySemester: Record<string, ScoreDistributionBucket[]> = {};
+  for (const sem of mockSemesters) {
+    bySemester[sem.id] = buckets([4, 8, 22, 16, 10]);
   }
 
   return {
@@ -77,7 +83,9 @@ const buildMockOverview = (
       unconfiguredClassesCount: 0,
     },
     trends: {
-      days,
+      days: submissionsByDay.length,
+      from: range.from,
+      to: range.to,
       submissionsByDay,
     },
     upcomingEvents: [
@@ -152,7 +160,19 @@ const buildMockOverview = (
     }),
     scoreDistribution: {
       overall: buckets([4, 8, 22, 16, 10]),
+      bySemester,
       byClass,
+      semesters: mockSemesters.map((s) => ({
+        id: s.id,
+        semesterCode: s.semesterCode,
+        name: s.name,
+      })),
+      classes: mockClasses.map((c) => ({
+        id: c.id,
+        classCode: c.classCode,
+        name: c.name,
+        semesterId: c.semesterId ?? null,
+      })),
     },
     atRiskStudents: mockRoster
       .filter((r) => r.atRisk)
@@ -180,11 +200,12 @@ const buildMockOverview = (
 
 export const lecturerDashboardService = {
   getOverview: (
-    days: LecturerTrendDays,
+    range: LecturerTrendDateRange,
   ): Promise<LecturerDashboardOverview> =>
     USE_MOCK
-      ? delay(buildMockOverview(days))
+      ? delay(buildMockOverview(range))
       : get<LecturerDashboardOverview>('/api/lecturer/dashboard/overview', {
-          days,
+          from: range.from,
+          to: range.to,
         }),
 };

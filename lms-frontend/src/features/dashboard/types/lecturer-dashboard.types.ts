@@ -1,4 +1,7 @@
-export type LecturerTrendDays = 7 | 14 | 30;
+export interface LecturerTrendDateRange {
+  from: string;
+  to: string;
+}
 
 export interface LecturerOverviewSummary {
   activeClassCount: number;
@@ -53,6 +56,8 @@ export interface LecturerSubmissionTrendPoint {
 
 export interface LecturerDashboardTrends {
   days: number;
+  from: string;
+  to: string;
   submissionsByDay: LecturerSubmissionTrendPoint[];
 }
 
@@ -109,9 +114,25 @@ export interface ScoreDistributionBucket {
   count: number;
 }
 
+export interface LecturerDashboardSemesterOption {
+  id: string;
+  semesterCode: string;
+  name: string;
+}
+
+export interface LecturerScoreClassOption {
+  id: string;
+  classCode: string;
+  name: string;
+  semesterId: string | null;
+}
+
 export interface LecturerScoreDistribution {
   overall: ScoreDistributionBucket[];
+  bySemester: Record<string, ScoreDistributionBucket[]>;
   byClass: Record<string, ScoreDistributionBucket[]>;
+  semesters: LecturerDashboardSemesterOption[];
+  classes: LecturerScoreClassOption[];
 }
 
 export interface LecturerAtRiskStudentItem {
