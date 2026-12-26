@@ -8,7 +8,7 @@ RUN corepack enable
 FROM base AS builder
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --ignore-scripts
 
 COPY . .
@@ -22,7 +22,7 @@ ENV PORT=9595
 
 RUN chown -R node:node /app
 
-COPY --chown=node:node package.json pnpm-lock.yaml ./
+COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --prod --frozen-lockfile --ignore-scripts
 
 COPY --chown=node:node --from=builder /app/dist ./dist
