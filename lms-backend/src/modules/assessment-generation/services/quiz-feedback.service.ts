@@ -91,7 +91,8 @@ export class QuizFeedbackService {
       const wrongCount = rows.filter((row) => !row.isCorrect).length;
       if (rows.length >= minAnswers) candidates.push({ kcId, rows, wrongCount });
     }
-    return candidates.sort((a, b) => b.wrongCount - a.wrongCount).slice(0, FEEDBACK_MAX_TOPICS_PER_FINISH);
+    candidates.sort((a, b) => b.wrongCount - a.wrongCount);
+    return candidates.slice(0, FEEDBACK_MAX_TOPICS_PER_FINISH);
   }
 
   private async generateForTopic(quizId: string, studentId: string, candidate: FeedbackCandidate): Promise<void> {

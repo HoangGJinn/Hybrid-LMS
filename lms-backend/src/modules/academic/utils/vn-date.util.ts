@@ -27,11 +27,12 @@ export const parseCalendarDate = (text: string): CalendarDate | null => {
   const value = text.trim();
   const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
   const ymd = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(value);
-  const parts = dmy
-    ? { year: dmy[3], month: dmy[2], day: dmy[1] }
-    : ymd
-      ? { year: ymd[1], month: ymd[2], day: ymd[3] }
-      : null;
+  let parts: { year: string; month: string; day: string } | null = null;
+  if (dmy) {
+    parts = { year: dmy[3], month: dmy[2], day: dmy[1] };
+  } else if (ymd) {
+    parts = { year: ymd[1], month: ymd[2], day: ymd[3] };
+  }
   if (!parts) return null;
   const year = Number(parts.year);
   const month = Number(parts.month);

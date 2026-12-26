@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { UnrecoverableError, Worker, type Job } from 'bullmq';
 import { GeminiConfig } from './gemini.config.js';
@@ -70,7 +71,8 @@ export class GeminiWorker implements OnModuleInit, OnModuleDestroy {
       );
     }
     await job.updateData({ ...job.data, overloads: n });
-    const wait = Math.round(this.cfg.overloadWaitMs * (1 + Math.random() * 0.3));
+    const jitterMs = Math.round(this.cfg.overloadWaitMs * 0.3);
+    const wait = this.cfg.overloadWaitMs + (jitterMs > 0 ? randomInt(0, jitterMs + 1) : 0);
     this.logger.warn(`503 – job ${job.id} quay lại hàng đợi sau ${wait}ms (đợt ${n}/${this.cfg.overloadMaxRequeues}): ${err.message}`);
     await this.worker.rateLimit(wait);
     throw Worker.RateLimitError();

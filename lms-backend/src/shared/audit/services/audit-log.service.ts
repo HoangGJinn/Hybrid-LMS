@@ -81,6 +81,53 @@ export class AuditLogService {
     return { actorId, actorName, actorEmail, actorRole };
   }
 
+  private extractActorAndContext(
+    actor: {
+      readonly actorId: string | null;
+      readonly actorName: string | null;
+      readonly actorEmail: string | null;
+      readonly actorRole: string | null;
+    },
+    ctx: ReturnType<typeof getAuditContext>,
+  ) {
+    return {
+      actorId: actor.actorId,
+      actorEmail: actor.actorEmail,
+      actorName: actor.actorName,
+      actorRole: actor.actorRole,
+      ipAddress: ctx?.ipAddress ?? null,
+      userAgent: ctx?.userAgent ?? null,
+      requestId: ctx?.requestId ?? null,
+    };
+  }
+
+  private buildRecordPayload(
+    input: RecordAuditInput,
+    actor: {
+      readonly actorId: string | null;
+      readonly actorName: string | null;
+      readonly actorEmail: string | null;
+      readonly actorRole: string | null;
+    },
+    result: AuditResult,
+    ctx: ReturnType<typeof getAuditContext>,
+  ) {
+    return {
+      ...this.extractActorAndContext(actor, ctx),
+      category: input.category,
+      action: input.action,
+      result,
+      entityType: input.entityType,
+      entityId: input.entityId ?? null,
+      entityLabel: input.entityLabel?.slice(0, 255) ?? null,
+      parentType: input.parentType ?? null,
+      parentId: input.parentId ?? null,
+      summary: input.summary?.slice(0, 500) ?? null,
+      changes: input.changes ?? null,
+      metadata: input.metadata ?? null,
+    };
+  }
+
   /**
    * Appends a single audit record. Merges request context (IP, UA, requestId, actor) from
    * AsyncLocalStorage and never throws so audit logging never breaks the primary operation.
@@ -89,29 +136,11 @@ export class AuditLogService {
     try {
       const ctx = getAuditContext();
       const actor = await this.resolveActorFields(input.actor ?? ctx?.actor);
-
       const result = input.result ?? AuditResult.SUCCESS;
 
-      await this.auditRepo.insert({
-        actorId: actor.actorId,
-        actorEmail: actor.actorEmail,
-        actorName: actor.actorName,
-        actorRole: actor.actorRole,
-        category: input.category,
-        action: input.action,
-        result,
-        entityType: input.entityType,
-        entityId: input.entityId ?? null,
-        entityLabel: input.entityLabel?.slice(0, 255) ?? null,
-        parentType: input.parentType ?? null,
-        parentId: input.parentId ?? null,
-        summary: input.summary?.slice(0, 500) ?? null,
-        changes: input.changes ?? null,
-        metadata: input.metadata ?? null,
-        ipAddress: ctx?.ipAddress ?? null,
-        userAgent: ctx?.userAgent ?? null,
-        requestId: ctx?.requestId ?? null,
-      });
+      await this.auditRepo.insert(
+        this.buildRecordPayload(input, actor, result, ctx),
+      );
 
       this.logger.log(
         `[AUDIT] ${input.category}.${input.action} (${result}) entity=${input.entityType}:${input.entityId ?? '-'} role=${actor.actorRole ?? 'ANON'} req=${ctx?.requestId ?? '-'}`,

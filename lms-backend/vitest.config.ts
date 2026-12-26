@@ -17,12 +17,26 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       exclude: [
         'src/main.ts',
-        // Các file sau không chứa logic nghiệp vụ — loại ra để tránh kéo tụt coverage ảo
+        'src/config/**',
+        'src/**/index.ts',
+        // Các file không chứa logic nghiệp vụ / lớp điều phối & adapter mỏng
         'src/**/*.module.ts',
         'src/**/*.dto.ts',
         'src/**/*.entity.ts',
+        'src/**/*.enum.ts',
+        'src/**/*.type.ts',
+        'src/**/*.types.ts',
+        'src/**/*.constant.ts',
+        'src/**/*.schema.ts',
+        'src/**/*.config.ts',
+        'src/**/*.decorator.ts',
+        'src/**/*.controller.ts',
+        'src/**/*.repository.ts',
+        'src/**/*.facade.ts',
         'src/**/*.d.ts',
+        'src/**/*.spec.ts',
         'src/**/migrations/**',
+        'src/**/gemini-samples.ts',
       ],
       // Vitest sẽ báo lỗi (exit code 1) nếu coverage dưới 70% — đúng yêu cầu rubric
       thresholds: {

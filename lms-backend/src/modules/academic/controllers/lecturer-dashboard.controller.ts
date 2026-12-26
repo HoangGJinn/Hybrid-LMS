@@ -3,6 +3,7 @@ import { Auth } from '../../../common/decorators/auth.decorator.js';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator.js';
 import { Role } from '../../../common/enums/role.enum.js';
 import type { AuthenticatedUser } from '../../../common/types/authenticated-user.type.js';
+import { emptyToUndefined } from '../../../common/utils/string.util.js';
 import { LecturerDashboardService } from '../services/lecturer-dashboard.service.js';
 import type { LecturerDashboardOverview } from '../types/lecturer-dashboard-overview.type.js';
 
@@ -28,8 +29,8 @@ export class LecturerDashboardController {
         : undefined;
     return this.lecturerDashboardService.getOverview(user.id, new Date(), {
       days: parsedDays,
-      from: from?.trim() || undefined,
-      to: to?.trim() || undefined,
+      from: emptyToUndefined(from),
+      to: emptyToUndefined(to),
     });
   }
 }

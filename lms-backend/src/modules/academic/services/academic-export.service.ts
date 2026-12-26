@@ -118,13 +118,15 @@ export class AcademicExportService {
 
     const buffer = await buildClassRosterWorkbook(classRows, students);
     const scope = semester ? semester.semesterCode : 'all-semesters';
+    const scopeLabel = semester ? `semester ${semester.semesterCode}` : 'all semesters';
+    const fileBase = safeFileName(`Class-rosters-${scope}-${status}`);
     await this.auditFacade?.record({
       category: AuditCategory.ADMIN,
       action: AuditAction.CLASS_ROSTERS_EXPORTED,
       entityType: AuditEntityType.CLASS,
       entityId: semester?.id ?? null,
       entityLabel: `${classRows.length} classes`,
-      summary: `Exported ${classRows.length} class(es) and ${students.length} student row(s) (${semester ? `semester ${semester.semesterCode}` : 'all semesters'}, ${status} classes)`,
+      summary: `Exported ${classRows.length} class(es) and ${students.length} student row(s) (${scopeLabel}, ${status} classes)`,
       metadata: {
         semesterId: semester?.id ?? null,
         semesterCode: semester?.semesterCode ?? null,
@@ -134,7 +136,7 @@ export class AcademicExportService {
       },
     });
     return {
-      fileName: `${safeFileName(`Class-rosters-${scope}-${status}`)}.xlsx`,
+      fileName: `${fileBase}.xlsx`,
       buffer,
     };
   }
