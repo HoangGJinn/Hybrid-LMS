@@ -136,6 +136,34 @@ const buildHistogram = (
     count: counts.get(bucket) ?? 0,
   }));
 
+const incrementGroupedBucket = (
+  groups: Map<string, Map<ScoreBucketLabel, number>>,
+  key: string,
+  bucket: ScoreBucketLabel,
+  count: number,
+): void => {
+  let map = groups.get(key);
+  if (!map) {
+    map = new Map<ScoreBucketLabel, number>();
+    groups.set(key, map);
+  }
+  map.set(bucket, (map.get(bucket) ?? 0) + count);
+};
+
+const buildGroupedHistograms = (
+  groups: Map<string, Map<ScoreBucketLabel, number>>,
+  seedKeys: readonly string[] = [],
+): Record<string, ScoreDistributionBucket[]> => {
+  const result: Record<string, ScoreDistributionBucket[]> = {};
+  for (const key of seedKeys) {
+    result[key] = buildHistogram(groups.get(key) ?? new Map());
+  }
+  for (const [key, map] of groups.entries()) {
+    result[key] ??= buildHistogram(map);
+  }
+  return result;
+};
+
 const buildScoreDistribution = (
   rows: LecturerScoreBucketRow[],
   semesters: LecturerDashboardSemesterOption[],
@@ -148,40 +176,18 @@ const buildScoreDistribution = (
   for (const row of rows) {
     overallMap.set(row.bucket, (overallMap.get(row.bucket) ?? 0) + row.count);
     if (row.semesterId) {
-      let semMap = bySemesterMap.get(row.semesterId);
-      if (!semMap) {
-        semMap = new Map<ScoreBucketLabel, number>();
-        bySemesterMap.set(row.semesterId, semMap);
-      }
-      semMap.set(row.bucket, (semMap.get(row.bucket) ?? 0) + row.count);
+      incrementGroupedBucket(bySemesterMap, row.semesterId, row.bucket, row.count);
     }
-    let classMap = byClassMap.get(row.classId);
-    if (!classMap) {
-      classMap = new Map<ScoreBucketLabel, number>();
-      byClassMap.set(row.classId, classMap);
-    }
-    classMap.set(row.bucket, (classMap.get(row.bucket) ?? 0) + row.count);
-  }
-
-  const bySemester: Record<string, ScoreDistributionBucket[]> = {};
-  for (const sem of semesters) {
-    bySemester[sem.id] = buildHistogram(bySemesterMap.get(sem.id) ?? new Map());
-  }
-  for (const [semesterId, map] of bySemesterMap.entries()) {
-    if (!bySemester[semesterId]) {
-      bySemester[semesterId] = buildHistogram(map);
-    }
-  }
-
-  const byClass: Record<string, ScoreDistributionBucket[]> = {};
-  for (const [classId, map] of byClassMap.entries()) {
-    byClass[classId] = buildHistogram(map);
+    incrementGroupedBucket(byClassMap, row.classId, row.bucket, row.count);
   }
 
   return {
     overall: buildHistogram(overallMap),
-    bySemester,
-    byClass,
+    bySemester: buildGroupedHistograms(
+      bySemesterMap,
+      semesters.map((s) => s.id),
+    ),
+    byClass: buildGroupedHistograms(byClassMap),
     semesters,
     classes,
   };

@@ -56,6 +56,94 @@ const byMasteryAsc = (a: LecturerAnalyticsClass, b: LecturerAnalyticsClass) => {
   return a.avgMastery - b.avgMastery || a.classCode.localeCompare(b.classCode);
 };
 
+interface EnrolledStudent {
+  readonly studentId: string;
+  readonly studentCode: string;
+  readonly fullName: string;
+  readonly lastSeenAt: Date | null;
+}
+
+const recordAtRiskEntry = (
+  atRiskByStudent: Map<string, LecturerAnalyticsAtRiskStudent>,
+  student: EnrolledStudent,
+  entry: LecturerAnalyticsAtRiskClass,
+  now: Date,
+): void => {
+  const existing = atRiskByStudent.get(student.studentId);
+  if (existing) {
+    existing.classes.push(entry);
+    return;
+  }
+  atRiskByStudent.set(student.studentId, {
+    studentId: student.studentId,
+    studentCode: student.studentCode,
+    fullName: student.fullName,
+    mastery: entry.mastery,
+    classes: [entry],
+    lastSeenAt: student.lastSeenAt,
+    daysInactive: daysSince(student.lastSeenAt, now),
+  });
+};
+
+const summarizeClassOverview = (params: {
+  classId: string;
+  rows: readonly AnalyticsEnrollmentRow[];
+  currentRows: Parameters<typeof aggregateClassMastery>[0];
+  pastRows: Parameters<typeof aggregateClassMastery>[0];
+  allStudentMastery: number[];
+  atRiskByStudent: Map<string, LecturerAnalyticsAtRiskStudent>;
+  now: Date;
+}): LecturerAnalyticsClass => {
+  const {
+    classId,
+    rows,
+    currentRows,
+    pastRows,
+    allStudentMastery,
+    atRiskByStudent,
+    now,
+  } = params;
+  const head = rows[0];
+  const students = enrolled(rows);
+  const stat = aggregateClassMastery(currentRows, STUDENT_AT_RISK_BELOW);
+  const pastStat = aggregateClassMastery(pastRows, STUDENT_AT_RISK_BELOW);
+
+  let atRiskCount = 0;
+  for (const student of students) {
+    const s = stat.students.get(student.studentId);
+    if (!s) continue;
+    allStudentMastery.push(s.mastery);
+    if (s.mastery >= STUDENT_AT_RISK_BELOW) continue;
+    atRiskCount += 1;
+    recordAtRiskEntry(
+      atRiskByStudent,
+      student,
+      {
+        classId,
+        className: head.className,
+        classCode: head.classCode,
+        mastery: round3(s.mastery),
+        weakestTopic: s.weakestKcName,
+      },
+      now,
+    );
+  }
+
+  return {
+    classId,
+    className: head.className,
+    classCode: head.classCode,
+    subjectCode: head.subjectCode,
+    studentCount: students.length,
+    avgMastery: stat.avgMastery === null ? null : round3(stat.avgMastery),
+    atRiskCount,
+    needsAttention:
+      stat.avgMastery !== null && stat.avgMastery < CLASS_NEEDS_ATTENTION_BELOW,
+    weakestTopic: stat.weakestKcName,
+    delta: masteryDelta(stat.avgMastery, pastStat.avgMastery),
+  };
+};
+
 @Injectable()
 export class LecturerAnalyticsService {
   constructor(
@@ -116,61 +204,17 @@ export class LecturerAnalyticsService {
     const atRiskByStudent = new Map<string, LecturerAnalyticsAtRiskStudent>();
 
     for (const [classId, rows] of enrollmentsByClass) {
-      const head = rows[0];
-      const students = enrolled(rows);
-      const stat = aggregateClassMastery(
-        currentByClass.get(classId) ?? [],
-        STUDENT_AT_RISK_BELOW,
-      );
-      const pastStat = aggregateClassMastery(
-        pastByClass.get(classId) ?? [],
-        STUDENT_AT_RISK_BELOW,
-      );
-
-      let atRiskCount = 0;
-      for (const student of students) {
-        const s = stat.students.get(student.studentId);
-        if (!s) continue;
-        allStudentMastery.push(s.mastery);
-        if (s.mastery >= STUDENT_AT_RISK_BELOW) continue;
-        atRiskCount += 1;
-
-        const entry: LecturerAnalyticsAtRiskClass = {
+      classes.push(
+        summarizeClassOverview({
           classId,
-          className: head.className,
-          classCode: head.classCode,
-          mastery: round3(s.mastery),
-          weakestTopic: s.weakestKcName,
-        };
-        const existing = atRiskByStudent.get(student.studentId);
-        if (existing) {
-          existing.classes.push(entry);
-        } else {
-          atRiskByStudent.set(student.studentId, {
-            studentId: student.studentId,
-            studentCode: student.studentCode,
-            fullName: student.fullName,
-            mastery: entry.mastery,
-            classes: [entry],
-            lastSeenAt: student.lastSeenAt,
-            daysInactive: daysSince(student.lastSeenAt, now),
-          });
-        }
-      }
-
-      classes.push({
-        classId,
-        className: head.className,
-        classCode: head.classCode,
-        subjectCode: head.subjectCode,
-        studentCount: students.length,
-        avgMastery: stat.avgMastery === null ? null : round3(stat.avgMastery),
-        atRiskCount,
-        needsAttention:
-          stat.avgMastery !== null && stat.avgMastery < CLASS_NEEDS_ATTENTION_BELOW,
-        weakestTopic: stat.weakestKcName,
-        delta: masteryDelta(stat.avgMastery, pastStat.avgMastery),
-      });
+          rows,
+          currentRows: currentByClass.get(classId) ?? [],
+          pastRows: pastByClass.get(classId) ?? [],
+          allStudentMastery,
+          atRiskByStudent,
+          now,
+        }),
+      );
     }
 
     classes.sort(byMasteryAsc);

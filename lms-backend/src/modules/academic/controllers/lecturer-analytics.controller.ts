@@ -3,6 +3,7 @@ import { Auth } from '../../../common/decorators/auth.decorator.js';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator.js';
 import { Role } from '../../../common/enums/role.enum.js';
 import type { AuthenticatedUser } from '../../../common/types/authenticated-user.type.js';
+import { emptyToUndefined } from '../../../common/utils/string.util.js';
 import { LecturerAnalyticsService } from '../services/lecturer-analytics.service.js';
 import type {
   ClassAnalytics,
@@ -23,7 +24,7 @@ export class LecturerAnalyticsController {
   ): Promise<LecturerAnalytics> {
     return this.service.getOverview(
       user.id,
-      semesterId?.trim() || undefined,
+      emptyToUndefined(semesterId),
       new Date(),
     );
   }

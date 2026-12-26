@@ -104,16 +104,16 @@ const RadarChart = ({ points }: { points: RadarPoint[] }) => {
       <ul className="m-0 mt-2 flex list-none flex-wrap justify-center gap-4 p-0 text-xs text-muted-foreground">
         <li className="flex items-center gap-1.5">
           <span className="w-4 border-t-2" style={{ borderColor: VALUE_COLOR }} />
-          Your mastery
+          <span>Your mastery</span>
         </li>
         <li className="flex items-center gap-1.5">
           <span className="w-4 border-t-2 border-dashed" style={{ borderColor: TARGET_COLOR }} />
-          Mastered target ({target}%)
+          <span>Mastered target ({target}%)</span>
         </li>
         {points.some((p) => p.lowData) && (
           <li className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full border-2" style={{ borderColor: LOW_DATA_COLOR }} />
-            Too few answers
+            <span>Too few answers</span>
           </li>
         )}
       </ul>

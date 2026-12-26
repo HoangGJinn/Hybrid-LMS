@@ -58,7 +58,11 @@ export class QuestionReviewService {
       relations: { options: true, sourceSegment: true, knowledgeComponent: true },
     });
     const byId = new Map(full.map((q) => [q.id, q]));
-    return { items: ids.map((id) => QuestionDraftView.from(byId.get(id)!)), total };
+    const items = ids.flatMap((id) => {
+      const question = byId.get(id);
+      return question ? [QuestionDraftView.from(question)] : [];
+    });
+    return { items, total };
   }
 
   /**

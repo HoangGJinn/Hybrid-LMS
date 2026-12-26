@@ -105,7 +105,7 @@ const AiGeneratorPage = () => {
 
   const handleGenerate = () =>
     startGeneration.mutate(
-      { classId, documentId, numQuestions, types, difficulties: [...difficulties].sort() },
+      { classId, documentId, numQuestions, types, difficulties: [...difficulties].sort((a, b) => a - b) },
       {
         onSuccess: (started) => {
           setJobId(started.id);
