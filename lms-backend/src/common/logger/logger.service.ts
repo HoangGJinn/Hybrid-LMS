@@ -13,15 +13,11 @@ const serializeRemainingParam = (param: unknown): unknown => {
   return param;
 };
 
-const buildLogMeta = (
-  optionalParams: unknown[],
-  isError = false,
-): Record<string, unknown> => {
-  if (optionalParams.length === 0) return {};
-
-  const remaining = [...optionalParams];
-  const meta: Record<string, unknown> = {};
-
+const extractTrailingMeta = (
+  remaining: unknown[],
+  meta: Record<string, unknown>,
+  isError: boolean,
+): void => {
   if (typeof remaining[remaining.length - 1] === 'string') {
     const last = remaining.pop() as string;
     if (isError && remaining.length === 0 && last.includes('\n')) {
@@ -34,18 +30,37 @@ const buildLogMeta = (
   if (isError && typeof remaining[remaining.length - 1] === 'string') {
     meta.stack = remaining.pop() as string;
   }
+};
+
+const appendLogParam = (
+  param: unknown,
+  meta: Record<string, unknown>,
+  extra: unknown[],
+): void => {
+  if (param instanceof Error && meta.errorMessage === undefined) {
+    meta.errorName = param.name;
+    meta.errorMessage = param.message;
+    if (param.stack && meta.stack === undefined) {
+      meta.stack = param.stack;
+    }
+    return;
+  }
+  extra.push(serializeRemainingParam(param));
+};
+
+const buildLogMeta = (
+  optionalParams: unknown[],
+  isError = false,
+): Record<string, unknown> => {
+  if (optionalParams.length === 0) return {};
+
+  const remaining = [...optionalParams];
+  const meta: Record<string, unknown> = {};
+  extractTrailingMeta(remaining, meta, isError);
 
   const extra: unknown[] = [];
   for (const param of remaining) {
-    if (param instanceof Error && meta.errorMessage === undefined) {
-      meta.errorName = param.name;
-      meta.errorMessage = param.message;
-      if (param.stack && meta.stack === undefined) {
-        meta.stack = param.stack;
-      }
-      continue;
-    }
-    extra.push(serializeRemainingParam(param));
+    appendLogParam(param, meta, extra);
   }
 
   if (extra.length > 0) {

@@ -18,5 +18,7 @@ export const formatWait = (ms: number): string => {
   const totalMin = Math.max(1, Math.ceil(ms / 60_000));
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
-  return h > 0 ? `${h} giờ${m ? ` ${m} phút` : ''}` : `${m} phút`;
+  if (h === 0) return `${m} phút`;
+  if (m === 0) return `${h} giờ`;
+  return `${h} giờ ${m} phút`;
 };

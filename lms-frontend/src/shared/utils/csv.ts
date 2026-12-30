@@ -41,8 +41,9 @@ export const escapeCsvCell = (value: string): string => {
 const detectDelimiter = (text: string): string => {
   const firstLine = text.split(/\r\n|\r|\n/, 1)[0] ?? '';
   const count = (character: string) => firstLine.split(character).length - 1;
-  return [',', ';', '\t'].reduce((best, candidate) =>
-    count(candidate) > count(best) ? candidate : best,
+  return [',', ';', '\t'].reduce(
+    (best, candidate) => (count(candidate) > count(best) ? candidate : best),
+    ',',
   );
 };
 
@@ -55,14 +56,16 @@ export const parseCsv = (input: string): string[][] => {
   let cell = '';
   let inQuotes = false;
 
-  for (let index = 0; index < text.length; index += 1) {
+  let index = 0;
+  while (index < text.length) {
     const character = text[index];
     if (inQuotes) {
       if (character !== '"') {
         cell += character;
       } else if (text[index + 1] === '"') {
         cell += '"';
-        index += 1;
+        index += 2;
+        continue;
       } else {
         inQuotes = false;
       }
@@ -72,14 +75,17 @@ export const parseCsv = (input: string): string[][] => {
       record.push(cell);
       cell = '';
     } else if (character === '\n' || character === '\r') {
-      if (character === '\r' && text[index + 1] === '\n') index += 1;
+      const step = character === '\r' && text[index + 1] === '\n' ? 2 : 1;
       record.push(cell);
       records.push(record);
       record = [];
       cell = '';
+      index += step;
+      continue;
     } else {
       cell += character;
     }
+    index += 1;
   }
   if (cell !== '' || record.length > 0) {
     record.push(cell);

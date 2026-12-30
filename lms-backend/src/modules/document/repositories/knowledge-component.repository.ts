@@ -107,8 +107,10 @@ export class KnowledgeComponentRepository {
           });
           const taken = new Set(existing.map((kc) => kc.name));
           let name = input.baseName;
-          for (let n = 2; taken.has(name); n++) {
-            name = `${input.baseName} (${n})`;
+          let suffix = 2;
+          while (taken.has(name)) {
+            name = `${input.baseName} (${suffix})`;
+            suffix += 1;
           }
 
           const row = await manager

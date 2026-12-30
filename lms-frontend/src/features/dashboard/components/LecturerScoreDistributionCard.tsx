@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { cn } from '@shared/utils/cn';
 import type {
-  LecturerClassHealthItem,
   LecturerScoreDistribution,
   ScoreDistributionBucket,
 } from '../types/lecturer-dashboard.types';
+
+const SELECT_CLASS =
+  'h-7 max-w-[160px] truncate rounded-[4px] border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 const EMPTY_BUCKETS: ScoreDistributionBucket[] = [
   { bucket: '<5', count: 0 },
@@ -16,16 +18,37 @@ const EMPTY_BUCKETS: ScoreDistributionBucket[] = [
 
 export const LecturerScoreDistributionCard = ({
   distribution,
-  classes,
 }: {
   distribution: LecturerScoreDistribution;
-  classes: LecturerClassHealthItem[];
 }) => {
+  const [selectedSemesterId, setSelectedSemesterId] = useState<string>('ALL');
   const [selectedClassId, setSelectedClassId] = useState<string>('ALL');
-  const buckets =
-    selectedClassId === 'ALL'
-      ? distribution.overall
-      : (distribution.byClass[selectedClassId] ?? EMPTY_BUCKETS);
+
+  const activeSemesterId =
+    selectedSemesterId === 'ALL' ||
+    distribution.semesters.some((s) => s.id === selectedSemesterId)
+      ? selectedSemesterId
+      : 'ALL';
+
+  const visibleClasses =
+    activeSemesterId === 'ALL'
+      ? distribution.classes
+      : distribution.classes.filter((c) => c.semesterId === activeSemesterId);
+
+  const activeClassId =
+    selectedClassId === 'ALL' ||
+    visibleClasses.some((c) => c.id === selectedClassId)
+      ? selectedClassId
+      : 'ALL';
+
+  let buckets: ScoreDistributionBucket[];
+  if (activeClassId !== 'ALL') {
+    buckets = distribution.byClass[activeClassId] ?? EMPTY_BUCKETS;
+  } else if (activeSemesterId !== 'ALL') {
+    buckets = distribution.bySemester[activeSemesterId] ?? EMPTY_BUCKETS;
+  } else {
+    buckets = distribution.overall;
+  }
 
   const total = buckets.reduce((sum, b) => sum + b.count, 0);
   const belowFiveCount = buckets.find((b) => b.bucket === '<5')?.count ?? 0;
@@ -42,20 +65,42 @@ export const LecturerScoreDistributionCard = ({
             {total} graded{total > 0 ? `, ${passRate}% pass` : ''}
           </span>
         </div>
-        {classes.length > 1 && (
-          <select
-            aria-label="Filter score distribution by class"
-            value={selectedClassId}
-            onChange={(e) => setSelectedClassId(e.target.value)}
-            className="max-w-[160px] truncate rounded-[4px] border bg-background px-2 py-1 font-mono text-xs text-foreground"
-          >
-            <option value="ALL">All classes</option>
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.classCode}
-              </option>
-            ))}
-          </select>
+        {(distribution.semesters.length > 0 || visibleClasses.length > 0) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {distribution.semesters.length > 0 && (
+              <select
+                aria-label="Filter score distribution by semester"
+                value={activeSemesterId}
+                onChange={(e) => {
+                  setSelectedSemesterId(e.target.value);
+                  setSelectedClassId('ALL');
+                }}
+                className={SELECT_CLASS}
+              >
+                <option value="ALL">All semesters</option>
+                {distribution.semesters.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name || s.semesterCode}
+                  </option>
+                ))}
+              </select>
+            )}
+            {visibleClasses.length > 0 && (
+              <select
+                aria-label="Filter score distribution by class"
+                value={activeClassId}
+                onChange={(e) => setSelectedClassId(e.target.value)}
+                className={cn(SELECT_CLASS, 'font-mono')}
+              >
+                <option value="ALL">All classes</option>
+                {visibleClasses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.classCode}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         )}
       </header>
       <div className="flex flex-1 flex-col justify-between gap-3 p-4">

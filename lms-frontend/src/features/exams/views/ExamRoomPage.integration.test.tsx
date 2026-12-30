@@ -292,4 +292,33 @@ describe('ExamRoomPage Integration (Lobby + ActiveAttemptRoom + Autosave + Palet
       expect(toast.error).toHaveBeenCalledWith('Exam window closed');
     });
   });
+
+  it('links Back to course button to the student course page', async () => {
+    const user = userEvent.setup();
+    vi.mocked(examService.getStudentLobby).mockResolvedValue(makeLobby());
+
+    renderWithProviders(
+      <Routes>
+        <Route
+          path="/student/courses/:courseId/exams/:examId"
+          element={<ExamRoomPage />}
+        />
+        <Route
+          path="/student/courses/:courseId"
+          element={<div>Course content destination</div>}
+        />
+      </Routes>,
+      { initialEntries: ['/student/courses/class-1/exams/exam-1'] },
+    );
+
+    const backLink = await screen.findByRole('link', {
+      name: /back to course/i,
+    });
+    expect(backLink).toHaveAttribute('href', '/student/courses/class-1');
+
+    await user.click(backLink);
+    expect(
+      await screen.findByText('Course content destination'),
+    ).toBeInTheDocument();
+  });
 });

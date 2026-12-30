@@ -63,8 +63,9 @@ export const aggregateClassMastery = (
 
   const students = new Map<string, StudentMasteryStat>();
   for (const [studentId, studentRows] of byStudent) {
-    const weakest = studentRows.reduce((low, r) =>
-      r.pMastery < low.pMastery ? r : low,
+    const weakest = studentRows.reduce(
+      (low, r) => (r.pMastery < low.pMastery ? r : low),
+      studentRows[0],
     );
     students.set(studentId, {
       studentId,

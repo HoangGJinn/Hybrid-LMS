@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LecturerDashboardRepository } from '../repositories/lecturer-dashboard.repository.js';
-import { LecturerDashboardService } from './lecturer-dashboard.service.js';
+import {
+  LecturerDashboardService,
+  MAX_TREND_RANGE_DAYS,
+} from './lecturer-dashboard.service.js';
 
 describe('LecturerDashboardService', () => {
   let service: LecturerDashboardService;
@@ -92,9 +95,28 @@ describe('LecturerDashboardService', () => {
       findAnalyticsAndAtRisk: vi.fn().mockResolvedValue({
         trend: [{ date: '2026-11-23', submitted: 12, graded: 8 }],
         scoreBuckets: [
-          { classId: 'c1', bucket: '8-9', count: 10 },
-          { classId: 'c2', bucket: '8-9', count: 5 },
-          { classId: 'c1', bucket: '<5', count: 2 },
+          { classId: 'c1', semesterId: 'sem-1', bucket: '8-9', count: 10 },
+          { classId: 'c2', semesterId: 'sem-1', bucket: '8-9', count: 5 },
+          { classId: 'c1', semesterId: 'sem-1', bucket: '<5', count: 2 },
+        ],
+        scoreSemesters: [
+          { id: 'sem-1', semesterCode: 'HK1-2026', name: 'Fall 2026' },
+          { id: 'sem-2', semesterCode: 'HK2-2025', name: 'Spring 2026' },
+        ],
+        scoreClasses: [
+          { id: 'c1', classCode: 'CS101', name: 'Intro', semesterId: 'sem-1' },
+          {
+            id: 'c2',
+            classCode: 'CS102',
+            name: 'Empty Class',
+            semesterId: 'sem-1',
+          },
+          {
+            id: 'c3',
+            classCode: 'CS201',
+            name: 'Past Class',
+            semesterId: 'sem-2',
+          },
         ],
         atRiskStudents: [],
       }),
@@ -108,7 +130,7 @@ describe('LecturerDashboardService', () => {
     const overview = await service.getOverview(
       'lec-1',
       new Date('2026-11-23T13:00:00Z'),
-      14,
+      { days: 14 },
     );
 
     expect(overview.summary).toMatchObject({
@@ -139,6 +161,22 @@ describe('LecturerDashboardService', () => {
       { bucket: '8-9', count: 15 },
       { bucket: '9-10', count: 0 },
     ]);
+    expect(overview.scoreDistribution.bySemester['sem-1']).toEqual([
+      { bucket: '<5', count: 2 },
+      { bucket: '5-6.5', count: 0 },
+      { bucket: '6.5-8', count: 0 },
+      { bucket: '8-9', count: 15 },
+      { bucket: '9-10', count: 0 },
+    ]);
+    expect(overview.scoreDistribution.bySemester['sem-2']).toEqual([
+      { bucket: '<5', count: 0 },
+      { bucket: '5-6.5', count: 0 },
+      { bucket: '6.5-8', count: 0 },
+      { bucket: '8-9', count: 0 },
+      { bucket: '9-10', count: 0 },
+    ]);
+    expect(overview.scoreDistribution.semesters).toHaveLength(2);
+    expect(overview.scoreDistribution.classes).toHaveLength(3);
     expect(overview.scoreDistribution.byClass.c1).toContainEqual({
       bucket: '<5',
       count: 2,
@@ -149,10 +187,12 @@ describe('LecturerDashboardService', () => {
     const overview = await service.getOverview(
       'lec-1',
       new Date('2026-11-23T13:00:00Z'),
-      99,
+      { days: 99 },
     );
 
     expect(overview.trends.days).toBe(14);
+    expect(overview.trends.from).toBe('2026-11-10');
+    expect(overview.trends.to).toBe('2026-11-23');
     expect(overview.trends.submissionsByDay).toHaveLength(14);
     expect(overview.trends.submissionsByDay.at(-1)).toEqual({
       date: '2026-11-23',
@@ -164,6 +204,81 @@ describe('LecturerDashboardService', () => {
       submitted: 0,
       graded: 0,
     });
+  });
+
+  it('supports custom from/to date ranges and passes inclusive Vietnam bounds to repository', async () => {
+    mockRepo.findAnalyticsAndAtRisk!.mockResolvedValue({
+      trend: [{ date: '2026-11-03', submitted: 5, graded: 2 }],
+      scoreBuckets: [],
+      scoreSemesters: [],
+      scoreClasses: [],
+      atRiskStudents: [],
+    });
+
+    const overview = await service.getOverview(
+      'lec-1',
+      new Date('2026-11-23T13:00:00Z'),
+      { from: '2026-11-01', to: '2026-11-05' },
+    );
+
+    expect(overview.trends.days).toBe(5);
+    expect(overview.trends.from).toBe('2026-11-01');
+    expect(overview.trends.to).toBe('2026-11-05');
+    expect(overview.trends.submissionsByDay).toEqual([
+      { date: '2026-11-01', submitted: 0, graded: 0 },
+      { date: '2026-11-02', submitted: 0, graded: 0 },
+      { date: '2026-11-03', submitted: 5, graded: 2 },
+      { date: '2026-11-04', submitted: 0, graded: 0 },
+      { date: '2026-11-05', submitted: 0, graded: 0 },
+    ]);
+    expect(mockRepo.findAnalyticsAndAtRisk).toHaveBeenCalledWith(
+      'lec-1',
+      expect.any(Date),
+      expect.any(Date),
+      new Date('2026-11-01T00:00:00.000+07:00'),
+      new Date('2026-11-06T00:00:00.000+07:00'),
+    );
+  });
+
+  it('swaps inverted from/to bounds and handles single-day ranges', async () => {
+    const inverted = await service.getOverview(
+      'lec-1',
+      new Date('2026-11-23T13:00:00Z'),
+      { from: '2026-11-10', to: '2026-11-08' },
+    );
+    expect(inverted.trends.from).toBe('2026-11-08');
+    expect(inverted.trends.to).toBe('2026-11-10');
+    expect(inverted.trends.days).toBe(3);
+
+    const singleDay = await service.getOverview(
+      'lec-1',
+      new Date('2026-11-23T13:00:00Z'),
+      { from: '2026-11-23', to: '2026-11-23' },
+    );
+    expect(singleDay.trends.days).toBe(1);
+    expect(singleDay.trends.submissionsByDay).toEqual([
+      { date: '2026-11-23', submitted: 12, graded: 8 },
+    ]);
+  });
+
+  it('clamps ranges exceeding MAX_TREND_RANGE_DAYS and rejects invalid calendar dates', async () => {
+    const clamped = await service.getOverview(
+      'lec-1',
+      new Date('2026-11-23T13:00:00Z'),
+      { from: '2024-01-01', to: '2026-11-23' },
+    );
+    expect(clamped.trends.days).toBe(MAX_TREND_RANGE_DAYS);
+    expect(clamped.trends.to).toBe('2026-11-23');
+    expect(clamped.trends.submissionsByDay).toHaveLength(MAX_TREND_RANGE_DAYS);
+
+    const invalid = await service.getOverview(
+      'lec-1',
+      new Date('2026-11-23T13:00:00Z'),
+      { from: '2026-02-31', to: '2026-13-01' },
+    );
+    expect(invalid.trends.days).toBe(14);
+    expect(invalid.trends.from).toBe('2026-11-10');
+    expect(invalid.trends.to).toBe('2026-11-23');
   });
 
   it('handles zero expected submissions without dividing by zero', async () => {

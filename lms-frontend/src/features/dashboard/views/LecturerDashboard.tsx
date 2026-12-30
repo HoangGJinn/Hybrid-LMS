@@ -12,10 +12,11 @@ import {
   LECTURER_DASHBOARD_REFRESH_SECONDS,
   useLecturerDashboard,
 } from '../hooks/useLecturerDashboard';
-import type { LecturerTrendDays } from '../types/lecturer-dashboard.types';
+import type { LecturerTrendDateRange } from '../types/lecturer-dashboard.types';
 import {
   buildLecturerAttentionChecks,
   formatRelativeAge,
+  getDefaultTrendRange,
   type AttentionSeverity,
 } from '../utils/lecturer-dashboard.utils';
 
@@ -42,10 +43,12 @@ const formatClock = (timestamp: number): string =>
     : '—';
 
 const LecturerDashboard = () => {
-  const [trendDays, setTrendDays] = useState<LecturerTrendDays>(14);
+  const [trendRange, setTrendRange] = useState<LecturerTrendDateRange>(() =>
+    getDefaultTrendRange(),
+  );
   const [queueFilter, setQueueFilter] = useState<QueueFilter>('ALL');
   const [mountNow] = useState(() => Date.now());
-  const overviewQuery = useLecturerDashboard(trendDays);
+  const overviewQuery = useLecturerDashboard(trendRange);
   const state = toAsyncState(overviewQuery);
   const nowMs =
     overviewQuery.dataUpdatedAt > 0 ? overviewQuery.dataUpdatedAt : mountNow;
@@ -319,8 +322,9 @@ const LecturerDashboard = () => {
                 <div className="min-w-0 lg:col-span-7">
                   <LecturerSubmissionTrendCard
                     points={trends.submissionsByDay}
-                    days={trendDays}
-                    onDaysChange={setTrendDays}
+                    range={trendRange}
+                    onRangeChange={setTrendRange}
+                    isFetching={overviewQuery.isFetching}
                   />
                 </div>
                 <div className="min-w-0 lg:relative lg:col-span-5">
@@ -601,7 +605,6 @@ const LecturerDashboard = () => {
                 <div className="min-w-0 lg:col-span-7">
                   <LecturerScoreDistributionCard
                     distribution={scoreDistribution}
-                    classes={classes}
                   />
                 </div>
                 <div className="min-w-0 lg:relative lg:col-span-5">

@@ -6,6 +6,7 @@ import { StatCard } from '@shared/components/StatCard';
 import { toAsyncState } from '@shared/utils/async-state';
 import { cn } from '@shared/utils/cn';
 import { Legend } from '../components/ClassHeatmap';
+import RadarChart from '../components/RadarChart';
 import { TopicCard } from '../components/TopicCard';
 import { useKcMastery } from '../hooks/useMastery';
 import type { KcMastery } from '../types/mastery.types';
@@ -23,6 +24,7 @@ import {
   toPercent,
   type LevelKey,
 } from '../utils/mastery-level';
+import { radarBlocker, toRadarPoints } from '../utils/radar';
 
 type Filter = 'all' | LevelKey;
 
@@ -52,6 +54,8 @@ const MasteryContent = ({ allKcs }: { allKcs: KcMastery[] }) => {
   const average = masteryLevel(summary.average);
   // With a single course there is nothing to choose between.
   const hasCourseChoice = options.length > 1;
+  // Topics of different courses are not comparable on one shape.
+  const radarBlockedBy = radarBlocker(kcs.length, hasCourseChoice && course === ALL_COURSES);
 
   return (
     <div className="space-y-6">
@@ -109,6 +113,18 @@ const MasteryContent = ({ allKcs }: { allKcs: KcMastery[] }) => {
           hint={summary.weakest ? `${toPercent(summary.weakest.pMastery)}% mastery, your lowest topic` : undefined}
         />
       </div>
+
+      <section className="rounded-xl border bg-card p-5 shadow-sm">
+        <h2 className="m-0 text-base font-semibold">Mastery radar</h2>
+        <p className="m-0 mb-3 mt-1 text-xs text-muted-foreground">
+          Only topics you have practised are shown. Points inside the dashed line are not mastered yet.
+        </p>
+        {radarBlockedBy === null ? (
+          <RadarChart points={toRadarPoints(kcs)} />
+        ) : (
+          <p className="m-0 py-6 text-center text-sm text-muted-foreground">{radarBlockedBy}</p>
+        )}
+      </section>
 
       <section className="rounded-xl border bg-card p-5 shadow-sm">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

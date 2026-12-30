@@ -12,8 +12,11 @@ export type Rng = () => number;
 export type DifficultyRank = 0 | 1 | 2;
 
 /** Độ khó 1–5 của câu hỏi trong ngân hàng → 3 bậc: 1–2 dễ, 3 vừa, 4–5 khó. */
-export const difficultyRankOf = (difficulty: number): DifficultyRank =>
-  difficulty <= 2 ? 0 : difficulty === 3 ? 1 : 2;
+export const difficultyRankOf = (difficulty: number): DifficultyRank => {
+  if (difficulty <= 2) return 0;
+  if (difficulty === 3) return 1;
+  return 2;
+};
 
 export type MasteryLevelKey = 'weak' | 'developing' | 'strong';
 
@@ -66,8 +69,14 @@ export const UNCERTAIN_BONUS = 1.5;
 
 const DEFAULT_PROFILE: TopicProfile = { level: 'weak', confident: false };
 
+const TARGET_DIFFICULTY_BY_LEVEL: Record<MasteryLevelKey, DifficultyRank> = {
+  weak: 0,
+  developing: 1,
+  strong: 2,
+};
+
 export const targetDifficulty = (level: MasteryLevelKey): DifficultyRank =>
-  level === 'weak' ? 0 : level === 'developing' ? 1 : 2;
+  TARGET_DIFFICULTY_BY_LEVEL[level];
 
 export const topicNeed = (profile: TopicProfile): number =>
   LEVEL_NEED[profile.level] * (profile.confident ? 1 : UNCERTAIN_BONUS);
@@ -113,6 +122,24 @@ export interface TopicSlot {
   readonly need: number;
 }
 
+const pickNextTopicSlot = (
+  slots: readonly TopicSlot[],
+  allocation: ReadonlyMap<string, number>,
+): TopicSlot | null => {
+  let best: TopicSlot | null = null;
+  let bestScore = -1;
+  for (const slot of slots) {
+    const given = allocation.get(slot.kcId) ?? 0;
+    if (given >= slot.available) continue;
+    const score = slot.need / (given + 1);
+    if (score > bestScore) {
+      best = slot;
+      bestScore = score;
+    }
+  }
+  return best;
+};
+
 /**
  * Chia `total` câu cho các topic theo phương pháp D'Hondt (tỉ lệ với `need`), không vượt quá `available`.
  * Nếu đủ chỗ, mỗi topic có câu được ít nhất 1 câu để không bỏ sót topic nào.
@@ -122,26 +149,15 @@ export const allocateByTopic = (slots: readonly TopicSlot[], total: number): Map
   const capacity = slots.reduce((sum, s) => sum + s.available, 0);
   let remaining = Math.min(total, capacity);
 
-  if (remaining >= slots.filter((s) => s.available > 0).length) {
-    for (const slot of slots) {
-      if (slot.available > 0) {
-        allocation.set(slot.kcId, 1);
-        remaining -= 1;
-      }
+  const nonEmptySlots = slots.filter((s) => s.available > 0);
+  if (remaining >= nonEmptySlots.length) {
+    for (const slot of nonEmptySlots) {
+      allocation.set(slot.kcId, 1);
+      remaining -= 1;
     }
   }
   while (remaining > 0) {
-    let best: TopicSlot | null = null;
-    let bestScore = -1;
-    for (const slot of slots) {
-      const given = allocation.get(slot.kcId) ?? 0;
-      if (given >= slot.available) continue;
-      const score = slot.need / (given + 1);
-      if (score > bestScore) {
-        best = slot;
-        bestScore = score;
-      }
-    }
+    const best = pickNextTopicSlot(slots, allocation);
     if (best === null) break;
     allocation.set(best.kcId, (allocation.get(best.kcId) ?? 0) + 1);
     remaining -= 1;
