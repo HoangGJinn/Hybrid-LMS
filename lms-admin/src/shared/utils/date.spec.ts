@@ -13,13 +13,13 @@ describe('formatDate utility', () => {
   });
 
   it('should return dash for empty or null inputs', () => {
-    expect(formatDate(null)).toBe('—');
-    expect(formatDate(undefined)).toBe('—');
-    expect(formatDate('')).toBe('—');
+    expect(formatDate(null)).toBe('-');
+    expect(formatDate(undefined)).toBe('-');
+    expect(formatDate('')).toBe('-');
   });
 
   it('should return dash for invalid date strings', () => {
-    expect(formatDate('invalid-date')).toBe('—');
+    expect(formatDate('invalid-date')).toBe('-');
   });
 });
 
@@ -28,7 +28,7 @@ describe('formatDateTime & formatRelativeTime', () => {
     expect(formatDateTime('2026-10-18T10:05:09Z')).toMatch(
       /\d{2}\/\d{2}\/2026, \d{2}:05:09/,
     );
-    expect(formatDateTime(null)).toBe('—');
+    expect(formatDateTime(null)).toBe('-');
   });
 
   it('formats relative time across seconds, minutes, hours, days, and weeks', () => {

@@ -136,7 +136,7 @@ describe('lecturer-dashboard utilities', () => {
     const now = new Date('2026-11-23T12:00:00Z').getTime();
     expect(formatRelativeAge('2026-11-21T12:00:00Z', now)).toBe('2d ago');
     expect(formatRelativeAge('2026-11-23T09:00:00Z', now)).toBe('3h ago');
-    expect(formatRelativeAge(null, now)).toBe('—');
+    expect(formatRelativeAge(null, now)).toBe('-');
   });
 
   it('computes default, inclusive counts, and clamped date ranges', () => {

@@ -37,9 +37,8 @@ export class SectionItem {
   @Column({ name: 'order_index', type: 'int' })
   orderIndex: number;
 
-  // Note: document_id, assignment_id và exam_id giữ dạng string (không @ManyToOne)
-  // để tránh tight coupling giữa Content → Document/Assignment/Exam.
-  // Facade của Document/Assignment/Exam sẽ được gọi khi cần JOIN dữ liệu.
+  // Keep document_id, assignment_id, and exam_id as plain UUID strings
+  // to avoid tight coupling between Content and Document/Assignment/Exam.
   @Column({ name: 'document_id', type: 'uuid', nullable: true })
   documentId: string | null;
 

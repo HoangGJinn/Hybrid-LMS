@@ -79,11 +79,11 @@ const CourseForm = ({
 
   const subjectOptions = (subjects.data ?? []).map((subject) => ({
     value: subject.id,
-    label: `${subject.subjectCode} — ${subject.name}`,
+    label: `${subject.subjectCode} - ${subject.name}`,
   }));
   const semesterOptions = (semesters.data ?? []).map((semester) => ({
     value: semester.id,
-    label: `${semester.semesterCode} — ${semester.name}`,
+    label: `${semester.semesterCode} - ${semester.name}`,
   }));
   const lecturerOptions: SearchableOption[] = (lecturers.data ?? []).map(
     (lecturer) => ({

@@ -14,7 +14,7 @@ import { QuizFeedbackService } from '../services/quiz-feedback.service.js';
 import { QuizSessionService } from '../services/quiz-session.service.js';
 import type { PracticeInfoView, QuizSessionQuestionView, QuizSessionView } from '../types/quiz-session-views.type.js';
 
-/** Sinh viên làm quiz ôn tập từ câu hỏi đã duyệt của một tài liệu hoặc của cả lớp. */
+/** Student practice quiz endpoints backed by approved question bank items. */
 @Controller('quiz-sessions')
 export class QuizSessionController {
   constructor(
@@ -22,7 +22,7 @@ export class QuizSessionController {
     private readonly feedback: QuizFeedbackService,
   ) {}
 
-  /** Khung "Ôn tập" của trang tài liệu. Khai báo trước `:quizId` để "practice" không bị hiểu là id. */
+  /** Document practice summary. Declared before `:quizId` so "practice" is not matched as an id. */
   @Get('practice')
   @Auth(Role.STUDENT)
   getPracticeInfo(@Query() query: PracticeInfoQueryDto, @CurrentUser() user: AuthenticatedUser): Promise<PracticeInfoView> {
@@ -36,7 +36,7 @@ export class QuizSessionController {
     return this.sessions.start(dto, user);
   }
 
-  /** Ôn tổng hợp nhiều topic của lớp: topic yếu và chưa chắc chắn được hỏi nhiều hơn. */
+  /** Adaptive class review prioritizing weak and low-confidence topics. */
   @Post('review')
   @Auth(Role.STUDENT)
   @HttpCode(HttpStatus.CREATED)
@@ -51,8 +51,8 @@ export class QuizSessionController {
   }
 
   /**
-   * Nhận xét của Gemini cho phiên này. `status` cho biết đã có (READY), đang sinh (GENERATING: gọi lại sau vài giây)
-   * hay chưa đủ số câu để nhận xét (INSUFFICIENT: nhắc sinh viên làm thêm).
+   * Gemini feedback status for this session: READY, GENERATING (poll again),
+   * or INSUFFICIENT (not enough new answers yet).
    */
   @Get(':quizId/feedback')
   @Auth(Role.STUDENT)
@@ -60,7 +60,6 @@ export class QuizSessionController {
     return this.feedback.getForQuiz(quizId, user);
   }
 
-  /** Trả lời một câu và nhận kết quả đúng/sai kèm giải thích ngay. */
   @Post(':quizId/answers')
   @Auth(Role.STUDENT)
   @HttpCode(HttpStatus.OK)
@@ -72,7 +71,6 @@ export class QuizSessionController {
     return this.sessions.answer(quizId, dto, user);
   }
 
-  /** Kết thúc bài, chấm điểm; câu chưa làm tính sai. */
   @Post(':quizId/finish')
   @Auth(Role.STUDENT)
   @HttpCode(HttpStatus.OK)

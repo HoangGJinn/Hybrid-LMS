@@ -9,7 +9,7 @@ export class ZaloFacade {
 
   constructor(private readonly linkService: ZaloLinkService) {}
 
-  /** Không bao giờ throw: lỗi Zalo không được làm hỏng nghiệp vụ chính. */
+  /** Never throws so Zalo delivery failures do not break core flows. */
   async notifyUser(userId: string, text: string): Promise<boolean> {
     try {
       return await this.linkService.sendToUser(userId, text);
@@ -19,7 +19,7 @@ export class ZaloFacade {
     }
   }
 
-  /** Gửi theo từng đợt 10 người để không dồn dập lên API Zalo. */
+  /** Sends in batches of 10 to avoid hammering the Zalo API. */
   async notifyUsers(userIds: string[], text: string): Promise<void> {
     const unique = [...new Set(userIds)];
     for (let i = 0; i < unique.length; i += BATCH_SIZE) {

@@ -1,6 +1,6 @@
 import type { ConnectionOptions } from 'bullmq';
 
-/** Chuyển REDIS_URL thành option kết nối cho BullMQ (bắt buộc maxRetriesPerRequest=null). */
+/** Parses REDIS_URL into BullMQ connection options (maxRetriesPerRequest: null). */
 export function redisConnection(url: string): ConnectionOptions {
   const u = new URL(url);
   return {

@@ -1,12 +1,11 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
-/** Liên kết 1-1 giữa user LMS và chat_id của Zalo Bot. */
 @Entity('zalo_links')
 export class ZaloLink {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  // lưu dạng string để không phụ thuộc userId là số hay uuid
+  // Stored as string to stay agnostic to userId format
   @Index({ unique: true })
   @Column({ type: 'varchar' })
   userId: string;

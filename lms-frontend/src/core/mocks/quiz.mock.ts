@@ -24,7 +24,7 @@ export const mockQuizzes: MockQuiz[] = [
     id: 'q1',
     generationJobId: 'job1',
     studentId: 'stu-001',
-    title: 'Adaptive Quiz — Requirements',
+    title: 'Adaptive Quiz - Requirements',
     targetDifficulty: 'MEDIUM',
     numQuestions: 3,
     status: 'CREATED',

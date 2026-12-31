@@ -29,7 +29,7 @@ interface Props {
 
 const pagesLabel = (from: number | null, to: number | null): string | null => {
   if (from === null || to === null) return null;
-  return from === to ? `page ${from}` : `pages ${from}–${to}`;
+  return from === to ? `page ${from}` : `pages ${from}-${to}`;
 };
 
 /** One generated question: editable, shows where in the PDF it came from, and can be approved or rejected. */
@@ -145,7 +145,7 @@ export const DraftQuestionCard = ({ question, index, busy, onSave, onReview, onE
       {(pages || question.sourceQuote) && (
         <p className="m-0 mt-3 text-xs text-muted-foreground">
           Source{pages ? `: ${pages}` : ''}
-          {question.sourceQuote ? ` — “${question.sourceQuote}”` : ''}
+          {question.sourceQuote ? ` - “${question.sourceQuote}”` : ''}
         </p>
       )}
       {problem && <p className="m-0 mt-2 text-xs text-destructive">{problem}</p>}

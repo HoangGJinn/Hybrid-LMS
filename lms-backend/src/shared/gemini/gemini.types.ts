@@ -9,7 +9,6 @@ export interface GeminiCallEvent extends GeminiUsage {
   ts: number;
   kind: string;
   model: string;
-  /** HTTP status; 0 = lỗi mạng/timeout. */
   status: number;
   latencyMs: number;
   ok: boolean;
@@ -42,11 +41,9 @@ export interface GeminiStatsResponse {
   latency?: { avgMs: number; p50Ms: number; p95Ms: number; maxMs: number; samples: number };
   queue?: Record<'waiting' | 'active' | 'delayed' | 'failed' | 'completed', number>;
   recent?: GeminiCallEvent[];
-  /** Ngày/giờ reset RPD theo giờ Pacific của Google. */
   quotaDayTimezone?: string;
 }
 
-/** Tham chiếu tới file đã đưa lên Gemini Files API (file tự hết hạn sau một thời gian). */
 export interface GeminiFileRef {
   uri: string;
   mimeType: string;

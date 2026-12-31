@@ -21,7 +21,7 @@ import { QuestionSource } from '../enums/question-source.enum.js';
 import { QuestionType } from '../enums/question-type.enum.js';
 import { BloomLevel } from '../enums/bloom-level.enum.js';
 
-/** Ngân hàng câu hỏi. Sinh viên chỉ được làm câu có status = approved. */
+/** Question bank entity; students only see approved questions. */
 @Entity('questions')
 @Index('idx_question_kc_status', ['kcId', 'status'])
 @Check('"difficulty" BETWEEN 1 AND 5')
@@ -36,7 +36,7 @@ export class Question {
   @JoinColumn({ name: 'kc_id' })
   knowledgeComponent: Relation<KnowledgeComponent>;
 
-  /** Đoạn tài liệu nguồn; null với câu import hoặc nhập tay. */
+  /** Source text segment; null for manually created or imported questions. */
   @Column({ name: 'source_segment_id', type: 'uuid', nullable: true })
   sourceSegmentId: string | null;
 
@@ -47,7 +47,7 @@ export class Question {
   @JoinColumn({ name: 'source_segment_id' })
   sourceSegment: Relation<DocumentTextSegment> | null;
 
-  /** 1–5. Do LLM gán lúc đầu, hiệu chỉnh theo dữ liệu làm bài thật. */
+  /** Difficulty 1-5, initially assigned by LLM and refined over time. */
   @Column({ type: 'smallint' })
   difficulty: number;
 
@@ -65,21 +65,21 @@ export class Question {
   @Column({ type: 'text' })
   stem: string;
 
-  /** Chỉ có ở câu điền khuyết code: đoạn code chứa đúng một chỗ trống `____`. */
+  /** Code-fill only: snippet containing a single `____` blank. */
   @Column({ name: 'code_snippet', type: 'text', nullable: true })
   codeSnippet: string | null;
 
   @Column({ name: 'code_language', type: 'varchar', length: 30, nullable: true })
   codeLanguage: string | null;
 
-  /** Trích nguyên văn từ tài liệu làm căn cứ, để giảng viên đối chiếu khi duyệt. */
+  /** Verbatim quote from the source document for lecturer verification. */
   @Column({ name: 'source_quote', type: 'text', nullable: true })
   sourceQuote: string | null;
 
   @Column({ type: 'text', nullable: true })
   explanation: string | null;
 
-  /** Vì sao các đáp án sai nghe hợp lý; gửi cho Gemini khi chẩn đoán lỗi hiểu sai. */
+  /** Rationale for distractors, used during misconception feedback. */
   @Column({ name: 'distractor_notes', type: 'text', nullable: true })
   distractorNotes: string | null;
 
@@ -93,7 +93,6 @@ export class Question {
   @Column({ type: 'enum', enum: QuestionSource, default: QuestionSource.AI })
   source: QuestionSource;
 
-  /** Giảng viên đã sửa trước khi duyệt (để thống kê tỉ lệ sửa). */
   @Column({ name: 'is_edited', default: false })
   isEdited: boolean;
 
@@ -114,7 +113,7 @@ export class Question {
   @JoinColumn({ name: 'generation_job_id' })
   generationJob: Relation<GenerationJob> | null;
 
-  /** lecturers.user_id (uuid thường, không ràng buộc FK). */
+  /** Stores lecturers.user_id without a foreign key constraint. */
   @Column({ name: 'created_by', type: 'uuid', nullable: true })
   createdBy: string | null;
 

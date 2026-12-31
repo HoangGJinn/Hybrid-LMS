@@ -60,7 +60,7 @@ const AddParticipantBody = ({
       <p className="m-0 text-sm text-muted-foreground">
         Choose a student to add to{' '}
         <span className="font-semibold text-foreground">
-          {course.classCode} — {course.name}
+          {course.classCode} - {course.name}
         </span>
         . Only active students who are currently studying are listed.
       </p>

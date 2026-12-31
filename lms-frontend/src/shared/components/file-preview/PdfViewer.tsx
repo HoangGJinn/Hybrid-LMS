@@ -202,7 +202,7 @@ const PdfViewerInner = ({
               }}
               className="h-8 w-12 rounded-md border bg-background text-center text-sm text-foreground"
             />
-            / {pageCount || '–'}
+            / {pageCount || '-'}
           </label>
           <Button
             type="button"

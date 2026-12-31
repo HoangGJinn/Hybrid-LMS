@@ -258,7 +258,7 @@ const ResultsContent = ({
           <p className="m-0 mt-1 text-2xl font-bold text-brand">
             {summary.averageScore !== null
               ? `${summary.averageScore.toFixed(2)} / 10`
-              : '—'}
+              : '-'}
           </p>
           <p className="m-0 mt-1 text-xs text-muted-foreground">
             Across {summary.gradedCount} graded student
@@ -273,8 +273,8 @@ const ResultsContent = ({
           </span>
           <p className="m-0 mt-1 text-2xl font-bold">
             {summary.minScore !== null && summary.maxScore !== null
-              ? `${summary.minScore.toFixed(2)} – ${summary.maxScore.toFixed(2)}`
-              : '—'}
+              ? `${summary.minScore.toFixed(2)} - ${summary.maxScore.toFixed(2)}`
+              : '-'}
           </p>
           <p className="m-0 mt-1 text-xs text-muted-foreground">
             Lowest to highest best score
@@ -432,7 +432,7 @@ const ResultsContent = ({
                                         type="button"
                                         onClick={() =>
                                           setPreviewModal({
-                                            title: `${stu.fullName} — ${file.fileName}`,
+                                            title: `${stu.fullName} - ${file.fileName}`,
                                             initialIndex: fileIdx,
                                             files:
                                               latestAttempt.submittedFiles.map(
@@ -540,7 +540,7 @@ const ResultsContent = ({
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {stu.latestSubmittedAt
                           ? formatDateTime(stu.latestSubmittedAt)
-                          : '—'}
+                          : '-'}
                       </td>
 
                       <td className="px-4 py-3">
@@ -560,7 +560,7 @@ const ResultsContent = ({
                           </div>
                         ) : (
                           <span className="text-xs text-muted-foreground">
-                            —
+                            -
                           </span>
                         )}
                       </td>
@@ -676,7 +676,7 @@ const ResultsContent = ({
                                       <span className="font-mono font-bold text-brand">
                                         {att.score !== null
                                           ? `${att.score.toFixed(2)} / 10`
-                                          : '—'}
+                                          : '-'}
                                       </span>
 
                                       {results.format === 'MULTIPLE_CHOICE' ? (
@@ -847,7 +847,7 @@ const ExamSpeedGraderDialog = ({
   return (
     <dialog
       ref={dialogRef}
-      aria-label={`SpeedGrader — ${examName}`}
+      aria-label={`SpeedGrader - ${examName}`}
       onCancel={(event) => {
         if (document.fullscreenElement) {
           event.preventDefault();
@@ -893,7 +893,7 @@ const ExamSpeedGraderDialog = ({
                 {students.map((s) => (
                   <option key={s.studentId} value={s.studentId}>
                     {s.fullName} ({s.studentCode})
-                    {s.bestScore !== null ? ` — ${s.bestScore.toFixed(2)}/10` : ' — Pending'}
+                    {s.bestScore !== null ? ` - ${s.bestScore.toFixed(2)}/10` : ' - Pending'}
                   </option>
                 ))}
               </select>
@@ -1211,7 +1211,7 @@ const ExamSpeedGraderBody = ({
             className="flex flex-1 flex-col space-y-4 border-t pt-4"
           >
             <div className="space-y-1.5">
-              <Label htmlFor="exam-grade-score">Score (0 – 10)</Label>
+              <Label htmlFor="exam-grade-score">Score (0 - 10)</Label>
               <Input
                 id="exam-grade-score"
                 type="number"
@@ -1266,7 +1266,7 @@ const ExamSpeedGraderBody = ({
         open={fullScreenFileIndex !== null}
         files={previewFiles}
         initialIndex={fullScreenFileIndex ?? 0}
-        title={`${student.fullName} (${student.studentCode}) — Attempt #${targetAttempt.attemptNumber}`}
+        title={`${student.fullName} (${student.studentCode}) - Attempt #${targetAttempt.attemptNumber}`}
         defaultFullScreen
         onClose={() => setFullScreenFileIndex(null)}
       />
@@ -1309,7 +1309,7 @@ const LecturerAttemptReviewPanel = ({
               <span className="font-mono font-semibold text-brand">
                 {student.bestScore !== null
                   ? `${student.bestScore.toFixed(2)} / 10`
-                  : '—'}
+                  : '-'}
               </span>
             </p>
           </div>
@@ -1344,7 +1344,7 @@ const LecturerAttemptReviewPanel = ({
                         : 'text-muted-foreground',
                     )}
                   >
-                    {att.score !== null ? `${att.score.toFixed(2)}/10` : '—'}
+                    {att.score !== null ? `${att.score.toFixed(2)}/10` : '-'}
                   </span>
                   {att.correctCount !== null &&
                     att.totalQuestions !== null && (

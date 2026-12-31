@@ -19,7 +19,7 @@ describe('analytics-format', () => {
   it('formats ratios as whole percents and null as a dash', () => {
     expect(formatPercent(0.574)).toBe('57%');
     expect(formatPercent(0)).toBe('0%');
-    expect(formatPercent(null)).toBe('—');
+    expect(formatPercent(null)).toBe('-');
   });
 
   it('formats the 7-day delta', () => {

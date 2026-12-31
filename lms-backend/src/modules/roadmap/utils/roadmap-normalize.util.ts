@@ -36,7 +36,6 @@ const addDays = (from: Date, days: number): Date => {
 
 const percent = (p: number): string => `${Math.round(p * 100)}%`;
 
-/** Bước bổ sung cho topic bắt buộc mà LLM bỏ sót. */
 function fallbackItem(topic: RoadmapTopic, dueInDays: number, milestone: string): GeneratedRoadmapItem {
   const untouched = topic.pMastery === null;
   return {
@@ -55,8 +54,8 @@ function fallbackItem(topic: RoadmapTopic, dueInDays: number, milestone: string)
 }
 
 /**
- * Làm sạch kết quả của LLM: bỏ kcId lạ hoặc trùng, kẹp các số vào miền hợp lệ, bổ sung topic yếu / chưa làm bị bỏ sót,
- * rồi sắp xếp theo ngày hoàn thành (trước) và ưu tiên (sau).
+ * Sanitizes LLM output: drops unknown/duplicate kcIds, clamps values, fills omitted weak topics,
+ * and sorts steps by due date then priority.
  */
 export function normalizeRoadmap(
   generated: GeneratedRoadmap,

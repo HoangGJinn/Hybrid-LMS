@@ -122,7 +122,7 @@ export const LecturerSubmissionTrendCard = ({
             className={DATE_INPUT_CLASS}
           />
           <span aria-hidden="true" className="text-xs text-muted-foreground">
-            –
+            -
           </span>
           <input
             type="date"

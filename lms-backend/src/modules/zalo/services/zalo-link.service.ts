@@ -19,7 +19,7 @@ export class ZaloLinkService {
     private readonly bot: ZaloBotClient,
   ) {}
 
-  /** Tạo mã liên kết (hiệu lực 10 phút), mỗi user chỉ giữ 1 mã. */
+  /** Generates a 10-minute linking code (one active code per user). */
   async createCode(userId: string): Promise<{ code: string; expiresInSeconds: number }> {
     await this.codes.delete({ expiresAt: LessThan(new Date()) });
     await this.codes.delete({ userId });
@@ -37,7 +37,6 @@ export class ZaloLinkService {
     await this.links.delete({ userId });
   }
 
-  /** Gửi tin cho user LMS, trả về false nếu user chưa liên kết. */
   async sendToUser(userId: string, text: string): Promise<boolean> {
     if (!this.bot.isConfigured()) return false;
     const link = await this.links.findOneBy({ userId });
@@ -46,7 +45,7 @@ export class ZaloLinkService {
     return true;
   }
 
-  /** Xử lý tin người dùng nhắn cho bot (dùng chung cho polling và webhook). */
+  /** Handles incoming bot messages for both polling and webhook modes. */
   async handleUpdate(update: any): Promise<void> {
     if (process.env.ZALO_DEBUG === 'true') {
       this.logger.debug(`update: ${JSON.stringify(update)}`);
@@ -71,7 +70,7 @@ export class ZaloLinkService {
       return;
     }
 
-    // 1 tài khoản Zalo chỉ gắn 1 user LMS và ngược lại
+    // Enforce 1-to-1 mapping between Zalo chat and LMS user
     await this.links.delete({ chatId: chat });
     await this.links.delete({ userId: rec.userId });
     await this.links.save({ userId: rec.userId, chatId: chat });

@@ -38,8 +38,7 @@ export const toRoadmapTopic = (
 });
 
 /**
- * Đoạn tài liệu gắn cho từng bước lộ trình: đoạn mà nhận xét chỉ ra là điểm yếu đứng trước, sau đó mới đến các đoạn
- * liên quan nhất của topic; tối đa `perKc` đoạn mỗi topic.
+ * Attaches source segments to roadmap steps, prioritizing feedback weak points first.
  */
 export function preferFeedbackSegments(
   defaults: ReadonlyMap<string, string[]>,
@@ -55,7 +54,7 @@ export function preferFeedbackSegments(
   return merged;
 }
 
-/** Khi môn có quá nhiều topic thì giữ các topic cần học nhất (yếu → chưa làm → đang học → vững), giữ nguyên thứ tự trong môn. */
+/** Keeps highest-need topics (weak -> unseen -> developing -> strong) when over limit. */
 export function pickRoadmapTopics(topics: readonly RoadmapTopic[], max = MAX_ROADMAP_TOPICS): RoadmapTopic[] {
   if (topics.length <= max) return [...topics];
   const keep = new Set(

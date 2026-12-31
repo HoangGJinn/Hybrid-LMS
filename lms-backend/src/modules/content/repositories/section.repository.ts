@@ -106,7 +106,7 @@ export class SectionRepository {
     })
   }
 
-  // ----- one-change-at-a-time editing (auto-save) -----
+  // Incremental auto-save edits
 
   /** The section, only when it belongs to the class. */
   async findSection(classId: string, sectionId: string): Promise<Section | null> {
@@ -184,7 +184,7 @@ export class SectionRepository {
     })
   }
 
-  // ----- student completion -----
+  // Student completion
 
   /** The ids, among the given items, that the student has completed. */
   async findCompletedItemIds(studentId: string, itemIds: string[]): Promise<Set<string>> {
@@ -221,7 +221,7 @@ export class SectionRepository {
     await this.completionOrmRepository.delete({ studentId, sectionItemId: itemId })
   }
 
-  // ----- legacy: replace everything at once (deprecated, kept for older clients) -----
+  // Legacy bulk replace (deprecated)
 
   /** Makes the class's sections and items match the given list exactly, in one transaction. */
   async replaceAll(

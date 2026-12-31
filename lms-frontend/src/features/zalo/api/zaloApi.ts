@@ -3,10 +3,8 @@ import type { AxiosRequestConfig } from 'axios';
 import { isAxiosError } from 'axios';
 import type { ZaloLinkCode, ZaloStatus } from '../types/zalo.types';
 
-// Tiền tố toàn cục của backend (xác nhận bằng curl: /api/zalo/status trả 401)
 const API_PREFIX = '/api';
 
-// Auth (token, refresh) do interceptor của apiClient lo, không tự đọc token ở đây nữa
 async function request<T>(
   path: string,
   init: Pick<AxiosRequestConfig, 'method' | 'data'> = {},
@@ -20,7 +18,6 @@ async function request<T>(
     if (json?.success === false) {
       throw new Error(json?.message ?? `HTTP ${res.status}`);
     }
-    // ResponseInterceptor bọc dữ liệu trong { success, statusCode, data, timestamp }
     return (json?.data ?? json) as T;
   } catch (err) {
     if (isAxiosError(err)) {

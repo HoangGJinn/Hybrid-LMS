@@ -137,7 +137,7 @@ describe('describeEventTime', () => {
       durationMinutes: 60,
     });
 
-    expect(describeEventTime(exam)).toBe('8:00 AM – 9:30 AM (60 min)');
+    expect(describeEventTime(exam)).toBe('8:00 AM - 9:30 AM (60 min)');
   });
 
   it('should add the date when asked', () => {

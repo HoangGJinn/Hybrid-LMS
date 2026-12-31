@@ -47,7 +47,7 @@ type Dialog = { kind: 'PICKER' | 'VIDEO' | 'ASSIGNMENT' | 'EXAM'; sectionId: str
 
 /**
  * Where a lecturer opens an item. Video matches the shared `videos/:itemId` route;
- * the other three follow the student pattern under /lecturer/classes — adjust if your lecturer routes differ.
+ * the other three follow the student pattern under /lecturer/classes - adjust if your lecturer routes differ.
  */
 const itemHref = (courseId: string, item: SectionItem): string | null => {
   const base = `/lecturer/classes/${courseId}`

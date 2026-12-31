@@ -11,7 +11,6 @@ import { QuizInstance } from './quiz-instance.entity.js';
 import { Question } from './question.entity.js';
 import { DocumentTextSegment } from '../../document/entities/document-text-segment.entity.js';
 
-/** Một câu được phát cho sinh viên trong phiên (chọn từ ngân hàng, từng câu một). */
 @Entity('quiz_instance_questions')
 @Index('uq_quiz_instance_question', ['quizInstanceId', 'questionId'], {
   unique: true,
@@ -28,7 +27,7 @@ export class QuizInstanceQuestion {
   @JoinColumn({ name: 'quiz_instance_id' })
   quizInstance: QuizInstance;
 
-  /** Câu trong ngân hàng. nullable chỉ vì dữ liệu luồng cũ chưa có. */
+  /** Bank question reference; nullable for legacy rows. */
   @Column({ name: 'question_id', type: 'uuid', nullable: true })
   questionId: string | null;
 
@@ -36,7 +35,7 @@ export class QuizInstanceQuestion {
   @JoinColumn({ name: 'question_id' })
   question: Question | null;
 
-  /** Thứ tự đã xáo trộn của các question_options.id khi hiển thị. */
+  /** Shuffled option IDs displayed to the student. */
   @Column({
     name: 'option_order',
     type: 'uuid',
@@ -51,9 +50,9 @@ export class QuizInstanceQuestion {
   @CreateDateColumn({ name: 'served_at', type: 'timestamptz' })
   readonly servedAt: Date;
 
-  // ---- Cột của luồng cũ (nội dung câu lưu thẳng trong phiên), giờ để nullable ----
+  // Legacy columns kept nullable for backwards compatibility
 
-  /** @deprecated Dùng question_id. */
+  /** @deprecated Use question_id instead. */
   @Column({ name: 'segment_id', type: 'uuid', nullable: true })
   segmentId: string | null;
 

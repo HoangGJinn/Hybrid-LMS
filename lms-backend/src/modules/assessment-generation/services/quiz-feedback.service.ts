@@ -28,10 +28,9 @@ interface FeedbackCandidate {
 const EPOCH = new Date(0);
 
 /**
- * Nhận xét sau quiz ôn tập. Số liệu và việc gom câu sai theo đoạn tài liệu do code làm (không tốn token); Gemini chỉ
- * đặt tên điểm yếu và viết gợi ý, chỉ được gọi khi một topic có đủ câu mới kể từ lần nhận xét trước (kể cả khi
- * làm đúng hết). Chưa đủ câu thì không gọi Gemini và giao diện nhắc sinh viên làm thêm. Kết quả lưu có
- * cấu trúc để sinh lộ trình dùng cùng với BKT.
+ * Post-quiz feedback. Metrics and wrong-answer grouping run locally; Gemini only
+ * names weak points and writes recommendations once a topic has enough new answers.
+ * Structured output is persisted to combine with BKT when generating roadmaps.
  */
 @Injectable()
 export class QuizFeedbackService {
@@ -45,8 +44,7 @@ export class QuizFeedbackService {
   ) {}
 
   /**
-   * Trạng thái nhận xét của phiên: đã có (READY), đủ câu và đang chờ Gemini (GENERATING) hoặc chưa đủ câu mới
-   * (INSUFFICIENT, kèm số câu hiện có để giao diện hiện tiến độ).
+   * Feedback status for a session: READY, GENERATING, or INSUFFICIENT.
    */
   async getForQuiz(quizId: string, user: AuthenticatedUser): Promise<QuizFeedbackResult> {
     const quiz = await this.quizzes.findOne({ where: { id: quizId, studentId: user.id }, select: { id: true } });
@@ -64,8 +62,8 @@ export class QuizFeedbackService {
   }
 
   /**
-   * Gọi sau khi nộp bài, không chờ kết quả và không bao giờ ném lỗi: nhận xét là phần bổ sung, lỗi Gemini
-   * (hết hạn mức, quá tải) không được làm hỏng việc nộp bài. Câu đã làm vẫn được tính vào đợt nhận xét sau.
+   * Triggered asynchronously after quiz finish; never throws so Gemini failures
+   * do not block quiz submission.
    */
   async generateAfterFinish(quizId: string, studentId: string): Promise<void> {
     if (!this.geminiQueue) return;
@@ -79,7 +77,7 @@ export class QuizFeedbackService {
     }
   }
 
-  /** Topic của phiên có đủ câu mới (kể cả khi đúng hết); ưu tiên topic sai nhiều nhất. */
+  /** Topics with enough new answers, prioritized by most mistakes first. */
   private async pickCandidates(quizId: string, studentId: string): Promise<FeedbackCandidate[]> {
     const kcIds = await this.kcIdsOfQuiz(quizId);
     if (kcIds.length === 0) return [];
@@ -140,7 +138,6 @@ export class QuizFeedbackService {
     }
   }
 
-  /** Số câu mới đã chọn đáp án (từ lần nhận xét trước) của từng topic trong phiên. */
   private async countNewAnswers(quizId: string, studentId: string): Promise<Map<string, number>> {
     const kcIds = await this.kcIdsOfQuiz(quizId);
     if (kcIds.length === 0) return new Map();
@@ -172,7 +169,7 @@ export class QuizFeedbackService {
     return rows.map((row) => row.kcId);
   }
 
-  /** Câu sinh viên đã chọn đáp án của một topic từ sau `since`, cũ → mới. Câu bỏ trống không cho biết sinh viên hiểu hay không nên bị loại. */
+  /** Answered questions for a topic since `since` (oldest first), excluding skipped items. */
   private loadAnsweredRows(studentId: string, kcId: string, since: Date): Promise<AnsweredRowRecord[]> {
     return this.quizzes.manager.query<AnsweredRowRecord[]>(
       `SELECT q.id AS "questionId", q.stem AS "stem", a.is_correct AS "isCorrect", q.explanation AS "explanation",

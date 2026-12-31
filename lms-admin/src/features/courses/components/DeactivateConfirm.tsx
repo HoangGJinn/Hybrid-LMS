@@ -37,7 +37,7 @@ const DeactivateBody = ({
     <div className="space-y-4">
       <p className="m-0 text-sm text-muted-foreground">
         <span className="font-semibold text-foreground">
-          {course.classCode} — {course.name}
+          {course.classCode} - {course.name}
         </span>{' '}
         will be marked as ended and hidden from the active list. Its data is
         kept; classes are never deleted.

@@ -8,7 +8,7 @@ const BLANK_PATTERN = /_{3,}/g;
 
 export const countBlanks = (snippet: string): number => snippet.match(BLANK_PATTERN)?.length ?? 0;
 
-/** Đúng 4 đáp án không rỗng, không trùng nhau, và đúng 1 đáp án đúng. Trả về lý do lỗi hoặc null. */
+/** Validates 4 unique non-empty options with exactly 1 correct answer. */
 export const findOptionProblem = (options: readonly { text: string; isCorrect: boolean }[]): string | null => {
   if (options.length !== OPTIONS_PER_QUESTION) return `cần đúng ${OPTIONS_PER_QUESTION} đáp án`;
   if (options.some((o) => o.text.trim() === '')) return 'có đáp án rỗng';
@@ -55,8 +55,8 @@ const TYPE_BY_SCHEMA: Readonly<Record<PdfGeneratedQuestion['type'], QuestionType
 };
 
 /**
- * Kiểm tra và chuẩn hoá một câu do Gemini sinh. Câu không đạt bị loại (kèm lý do), không làm hỏng cả lô.
- * Đáp án được xáo trộn vì mô hình hay đặt đáp án đúng ở vị trí đầu.
+ * Validates and normalizes a generated question; invalid items are skipped with a reason.
+ * Shuffles options to counter LLM positional bias.
  */
 export const checkGeneratedQuestion = (
   raw: PdfGeneratedQuestion,

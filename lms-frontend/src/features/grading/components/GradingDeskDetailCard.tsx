@@ -221,7 +221,7 @@ export const GradingDeskDetailCard = ({
 
       <form onSubmit={handleSubmit} className="space-y-3">
         <div>
-          <Label htmlFor="score">Score (0–10)</Label>
+          <Label htmlFor="score">Score (0-10)</Label>
           <Input
             id="score"
             type="number"
@@ -273,7 +273,7 @@ export const GradingDeskDetailCard = ({
         open={previewIndex !== null}
         files={previewFiles}
         initialIndex={previewIndex ?? 0}
-        title={`${item.studentName} — ${item.title}`}
+        title={`${item.studentName} - ${item.title}`}
         onClose={() => setPreviewIndex(null)}
       />
 
@@ -281,7 +281,7 @@ export const GradingDeskDetailCard = ({
         <FilePreviewModal
           open={previewQuestionOpen}
           files={questionPreviewFile}
-          title={`Question Paper — ${item.title}`}
+          title={`Question Paper - ${item.title}`}
           onClose={() => setPreviewQuestionOpen(false)}
         />
       )}

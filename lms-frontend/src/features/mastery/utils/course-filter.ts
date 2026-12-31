@@ -12,9 +12,9 @@ export interface CourseOption {
   topicCount: number;
 }
 
-/** "CODE — Name", the same way the other class pickers label a class. */
+/** "CODE - Name", the same way the other class pickers label a class. */
 export const courseLabel = (course: Pick<KcCourse, 'code' | 'name'>): string =>
-  course.code ? `${course.code} — ${course.name}` : course.name;
+  course.code ? `${course.code} - ${course.name}` : course.name;
 
 /**
  * One option per course that has at least one practised topic, ordered by label.

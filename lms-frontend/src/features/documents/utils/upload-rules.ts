@@ -97,13 +97,13 @@ const rawExtension = (fileName: string): string => {
   return dotIndex < 0 ? '' : fileName.slice(dotIndex + 1).toLowerCase();
 };
 
-/** Format of a file name with aliases folded: `a.PPT` → `pptx`, `main.cc` → `cpp`. */
+/** Format of a file name with aliases folded: `a.PPT` -> `pptx`, `main.cc` -> `cpp`. */
 export const getExtension = (fileName: string): string => {
   const extension = rawExtension(fileName);
   return EXTENSION_ALIASES[extension] ?? extension;
 };
 
-/** Every extension that stands for the given format, e.g. `pptx` → `['pptx', 'ppt']`. */
+/** Every extension that stands for the given format, e.g. `pptx` -> `['pptx', 'ppt']`. */
 export const extensionsOfFormat = (format: string): string[] => [
   format,
   ...Object.entries(EXTENSION_ALIASES)

@@ -678,7 +678,7 @@ export const ExamQuestionsEditor = ({
                       active={activeMode === 'single'}
                       icon={<CircleDot className="h-4 w-4" />}
                       title="Single Choice"
-                      description="1 correct answer out of 2–6"
+                      description="1 correct answer out of 2-6"
                       onClick={() => handleSelectVisualMode('single')}
                     />
                     <ModeCard

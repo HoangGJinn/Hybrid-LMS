@@ -104,17 +104,16 @@ class EnvironmentVariables {
   @IsString()
   @IsOptional()
   AWS_SECRET_ACCESS_KEY?: string;
-  // ---- Gemini (tất cả tuỳ chọn: thiếu GEMINI_API_KEY thì tích hợp tự tắt) ----
+  // Gemini (optional; integration disables itself when GEMINI_API_KEY is unset)
   @IsString()
   @IsOptional()
   GEMINI_API_KEY?: string;
 
-  /** Tên model đặt ở env, không viết cứng trong code. */
   @IsString()
   @IsOptional()
   GEMINI_MODEL?: string;
 
-  /** Hạn mức thật của project, đọc từ AI Studio > Rate limits. */
+  // Project rate limits from Google AI Studio
   @IsNumber()
   @IsOptional()
   GEMINI_RPM?: number;

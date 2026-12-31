@@ -40,7 +40,6 @@ export class KnowledgeComponentRepository {
     return ids.length === 0 ? [] : this.kcOrmRepository.find({ where: { id: In([...ids]) } });
   }
 
-  /** Topic của các môn, theo thứ tự trong môn. */
   async findBySubjectIds(subjectIds: readonly string[]): Promise<KnowledgeComponent[]> {
     return subjectIds.length === 0
       ? []
@@ -50,7 +49,6 @@ export class KnowledgeComponentRepository {
         });
   }
 
-  /** Các cặp (topic, topic tiên quyết) của những topic đã cho. */
   async findPrerequisiteLinks(
     kcIds: readonly string[],
   ): Promise<{ kcId: string; prereqKcId: string }[]> {
@@ -59,7 +57,6 @@ export class KnowledgeComponentRepository {
     return rows.map((r) => ({ kcId: r.kcId, prereqKcId: r.prereqKcId }));
   }
 
-  /** Tối đa `perKc` đoạn tài liệu liên quan nhất của mỗi topic (theo relevance_score). */
   async findTopSegmentIds(kcIds: readonly string[], perKc: number): Promise<Map<string, string[]>> {
     const result = new Map<string, string[]>();
     if (kcIds.length === 0) return result;

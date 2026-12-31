@@ -75,7 +75,7 @@ export class SectionService {
     return SectionView.fromEntity(section)
   }
 
-  // ----- one-change-at-a-time editing (auto-save); every method answers with the fresh section list -----
+  // Incremental auto-save edits; returns refreshed section list
 
   /** Renames, re-describes, shows or hides one section. Opening a hidden section tells the students about its assignments and exams on Zalo. */
   async updateSection(
@@ -249,7 +249,7 @@ export class SectionService {
     return this.findViews(classId)
   }
 
-  // ----- student completion -----
+  // Student completion
 
   /**
    * A student marks a visible item of an enrolled class as done, or takes the mark back.
@@ -274,7 +274,7 @@ export class SectionService {
     return { itemId, isCompleted: dto.completed }
   }
 
-  // ----- legacy: replace everything at once (deprecated) -----
+  // Legacy bulk replace (deprecated)
 
   /** Replaces the class's sections and items with the editor's state and returns the result. */
   async saveAll(

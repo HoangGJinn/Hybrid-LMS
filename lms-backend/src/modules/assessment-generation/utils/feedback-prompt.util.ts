@@ -3,20 +3,18 @@ import type { EvidenceGroup, FeedbackTrend } from './feedback-evidence.util.js';
 
 export interface FeedbackPromptInput {
   readonly topicName: string;
-  /** p_know của BKT sau các câu vừa làm; null khi chưa có. */
   readonly pMastery: number | null;
   readonly level: MasteryLevelKey | null;
   readonly answeredCount: number;
   readonly correctCount: number;
   readonly trend: FeedbackTrend;
   readonly groups: readonly EvidenceGroup[];
-  /** Tên các điểm yếu của lần nhận xét trước, để Gemini nói rõ điểm nào đã khắc phục. */
   readonly previousWeakPoints: readonly string[];
 }
 
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
-/** Prompt chỉ có số liệu đã tính sẵn và vài câu sai tiêu biểu theo nhóm, không gửi cả bài làm hay định danh sinh viên. */
+/** Builds prompt from aggregated stats and sample mistakes without student PII. */
 export function buildFeedbackPrompt(input: FeedbackPromptInput): string {
   const stats = {
     answered: input.answeredCount,

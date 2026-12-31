@@ -93,7 +93,7 @@ export class StudentExamService {
     const examById = new Map(exams.map((exam) => [exam.id, exam]));
     const finalized = await this.finalizeExpiredSessions(sessions, examById, now);
 
-    // Gom session theo exam một lần, thay vì filter lại cho từng exam (O(n·m) -> O(n+m))
+    // Group sessions by examId in O(n+m) instead of filtering per exam.
     const sessionsByExam = new Map<string, ExamSession[]>();
     for (const session of finalized) {
       const list = sessionsByExam.get(session.examScheduleId) ?? [];
@@ -958,4 +958,3 @@ export class StudentExamService {
     };
   }
 }
-

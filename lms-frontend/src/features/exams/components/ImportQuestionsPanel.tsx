@@ -102,7 +102,7 @@ export const ImportQuestionsPanel = ({
         <p className="m-0 text-xs text-muted-foreground">
           Import or export up to {EXAM_MAX_QUESTIONS} questions via CSV. Columns:
           Type (<code>MCQ</code> or <code>FIB</code>), Question, Option A to
-          Option F, Correct. For <code>MCQ</code>: {MIN_OPTIONS}–{MAX_OPTIONS}{' '}
+          Option F, Correct. For <code>MCQ</code>: {MIN_OPTIONS}-{MAX_OPTIONS}{' '}
           options from A, with single or comma-separated answers in Correct (e.g.{' '}
           <code>B</code> or <code>A,C</code>). For <code>FIB</code>: use{' '}
           <code>{'{{1}}'}</code>, <code>{'{{2}}'}</code> in Question and put

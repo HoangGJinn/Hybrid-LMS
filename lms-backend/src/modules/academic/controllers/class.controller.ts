@@ -48,9 +48,9 @@ export class ClassController {
 
   /**
    * Returns classes belonging to the current user:
-   * - STUDENT → classes they are enrolled in
-   * - LECTURER → classes they teach
-   * - Other roles → empty list
+   * - STUDENT -> classes they are enrolled in
+   * - LECTURER -> classes they teach
+   * - Other roles -> empty list
    */
   @Get('my')
   @Auth(Role.STUDENT, Role.LECTURER, Role.ADMIN)

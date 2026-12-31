@@ -159,8 +159,8 @@ export const GradingDeskSpeedGraderDialog = ({
                     [{entry.kind === 'exam' ? 'Exam' : 'Assign'}]{' '}
                     {entry.studentName} · {entry.title}
                     {entry.score !== null
-                      ? ` — ${entry.score.toFixed(2)}/10`
-                      : ' — Pending'}
+                      ? ` - ${entry.score.toFixed(2)}/10`
+                      : ' - Pending'}
                   </option>
                 ))}
               </select>
@@ -383,7 +383,7 @@ const GradingDeskSpeedGraderBody = ({
         className="mt-4 flex flex-1 flex-col gap-4"
       >
         <div className="space-y-1.5">
-          <Label htmlFor={`desk-sg-score-${item.queueId}`}>Score (0–10)</Label>
+          <Label htmlFor={`desk-sg-score-${item.queueId}`}>Score (0-10)</Label>
           <Input
             id={`desk-sg-score-${item.queueId}`}
             type="number"

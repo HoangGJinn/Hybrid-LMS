@@ -36,7 +36,7 @@ export const GENERATE_QUIZ_METHOD = 'generate_quiz';
 const MAX_PDF_BYTES = 50 * 1024 * 1024;
 const MAX_PDF_PAGES = 1000; // giới hạn số trang của Gemini
 const PDF_MIME = 'application/pdf';
-/** Job chạy nền trong tiến trình; quá thời gian này coi như đã chết (vd. server khởi động lại). */
+/** In-process job timeout after which stuck jobs are marked FAILED. */
 const STALE_JOB_MS = 15 * 60 * 1000;
 const MAX_ERROR_LENGTH = 500;
 const ACTIVE_STATUSES = [GenerationJobStatus.PENDING, GenerationJobStatus.PROCESSING];
@@ -51,13 +51,12 @@ interface Outcome {
 }
 
 /**
- * Luồng: PDF của giảng viên → Gemini Files API → sinh câu hỏi (kèm trang nguồn) → lưu ở trạng thái DRAFT.
- * Câu hỏi chỉ vào ngân hàng (APPROVED) sau khi giảng viên duyệt ở QuestionReviewService.
+ * Pipeline: lecturer PDF -> Gemini Files API -> draft questions with page refs -> lecturer review.
  */
 @Injectable()
 export class QuestionGenerationService implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private readonly logger = new Logger(QuestionGenerationService.name);
-  /** Các job đang chạy trong tiến trình này; dùng để đánh dấu FAILED khi server tắt có kiểm soát. */
+  /** Active in-process job IDs, marked FAILED on graceful shutdown. */
   private readonly running = new Set<string>();
 
   constructor(
@@ -71,8 +70,8 @@ export class QuestionGenerationService implements OnApplicationBootstrap, Before
   ) {}
 
   /**
-   * Job chạy nền trong tiến trình nên mọi job PENDING/PROCESSING còn sót lại lúc khởi động
-   * đều là của tiến trình cũ đã chết (crash, kill, deploy) => đánh dấu FAILED để không kẹt mãi.
+   * Any PENDING/PROCESSING jobs left at startup belong to a previous dead process
+   * and are marked FAILED so they do not stay stuck indefinitely.
    */
   async onApplicationBootstrap(): Promise<void> {
     try {
@@ -83,7 +82,7 @@ export class QuestionGenerationService implements OnApplicationBootstrap, Before
     }
   }
 
-  /** Server tắt có kiểm soát (SIGTERM/SIGINT): báo FAILED cho các job đang chạy khi DB còn mở. */
+  /** Mark running jobs FAILED on SIGTERM/SIGINT while the DB is still open. */
   async beforeApplicationShutdown(): Promise<void> {
     const ids = [...this.running];
     if (ids.length === 0) return;
@@ -94,7 +93,7 @@ export class QuestionGenerationService implements OnApplicationBootstrap, Before
     }
   }
 
-  /** Tạo job rồi chạy nền; trả về ngay để giao diện hỏi lại trạng thái bằng GET /jobs/:id. */
+  /** Creates a job and starts background execution; clients poll GET /jobs/:id. */
   async start(dto: StartGenerationDto, user: AuthenticatedUser): Promise<GenerationJobView> {
     if (!this.gemini || !this.geminiQueue) {
       throw new ServiceUnavailableException('Tích hợp Gemini chưa được bật (thiếu GEMINI_API_KEY)');
@@ -160,7 +159,7 @@ export class QuestionGenerationService implements OnApplicationBootstrap, Before
     if (active > 0) throw new ConflictException('Tài liệu này đang được sinh câu hỏi, vui lòng chờ xong');
   }
 
-  /** Đánh dấu FAILED các job còn PENDING/PROCESSING (tuỳ chọn: chỉ một số id hoặc chỉ job tạo trước mốc `createdBefore`). */
+  /** Marks matching PENDING/PROCESSING jobs as FAILED. */
   private async failActiveJobs(
     error: string,
     filter: { ids?: string[]; createdBefore?: Date } = {},
@@ -177,7 +176,7 @@ export class QuestionGenerationService implements OnApplicationBootstrap, Before
     return result.affected ?? 0;
   }
 
-  /** Dự phòng khi tiến trình chết mà không kịp dọn: job quá STALE_JOB_MS vẫn đang xử lý thì coi như thất bại. */
+  /** Fallback cleanup for jobs exceeding STALE_JOB_MS. */
   private async failStaleJobs(): Promise<void> {
     try {
       const affected = await this.failActiveJobs(STALE_MESSAGE, {
@@ -197,7 +196,7 @@ export class QuestionGenerationService implements OnApplicationBootstrap, Before
   ): Promise<void> {
     this.running.add(job.id);
     try {
-      // Chỉ chuyển PENDING -> PROCESSING; nếu job đã bị đánh dấu FAILED (quá hạn/gián đoạn) thì không chạy nữa.
+      // Only transition PENDING -> PROCESSING; skip jobs already marked FAILED.
       const claimed = await this.jobs.update(
         { id: job.id, status: GenerationJobStatus.PENDING },
         { status: GenerationJobStatus.PROCESSING },
@@ -224,7 +223,7 @@ export class QuestionGenerationService implements OnApplicationBootstrap, Before
       const message = ((err as Error).message ?? 'Lỗi không xác định').slice(0, MAX_ERROR_LENGTH);
       this.logger.error(`Job ${job.id} thất bại: ${message}`);
       try {
-        // Không ghi đè nếu job đã được đánh dấu xong (vd. FAILED do server tắt).
+        // Do not overwrite jobs already finalized (e.g. FAILED during shutdown).
         await this.jobs.update(
           { id: job.id, status: In(ACTIVE_STATUSES) },
           { status: GenerationJobStatus.FAILED, error: message, needsAttention: true, finishedAt: new Date() },
@@ -252,7 +251,7 @@ export class QuestionGenerationService implements OnApplicationBootstrap, Before
     await this.jobs.save(job);
   }
 
-  /** Đọc PDF từ S3, kiểm tra đúng là PDF còn đọc được và đếm số trang (để kiểm tra trang nguồn). */
+  /** Loads PDF from S3, validates readability, and counts pages. */
   private async readPdf(fileId: string): Promise<{ buffer: Buffer; pageCount: number }> {
     const { stream } = await this.fileFacade.openReadStream(fileId);
     const chunks: Buffer[] = [];
@@ -331,7 +330,7 @@ export class QuestionGenerationService implements OnApplicationBootstrap, Before
     return { created: valid.length, skipped: input.questions.length - valid.length, reasons };
   }
 
-  /** PDF gửi thẳng Gemini không có text: một "chunk" chỉ là một nhóm trang (heading "Trang 4–5"). */
+  /** Maps page ranges into synthetic segments for direct PDF generation. */
   private async findOrCreatePageSegment(
     manager: EntityManager,
     documentId: string,
@@ -347,7 +346,7 @@ export class QuestionGenerationService implements OnApplicationBootstrap, Before
       .where('segment.documentId = :documentId', { documentId })
       .getRawOne<{ max: string }>();
     const heading =
-      page.pageFrom === page.pageTo ? `Trang ${page.pageFrom}` : `Trang ${page.pageFrom}–${page.pageTo}`;
+      page.pageFrom === page.pageTo ? `Trang ${page.pageFrom}` : `Trang ${page.pageFrom}-${page.pageTo}`;
     const segment = await manager.save(
       manager.create(DocumentTextSegment, {
         documentId,

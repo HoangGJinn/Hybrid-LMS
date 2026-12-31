@@ -1,4 +1,3 @@
-/** Một topic (KC) của môn học kèm các topic tiên quyết, dùng để lập lộ trình học. */
 export interface SubjectTopicView {
   readonly kcId: string;
   readonly subjectId: string;

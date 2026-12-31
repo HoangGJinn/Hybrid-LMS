@@ -4,12 +4,12 @@ import { Repository } from 'typeorm';
 import { Question } from '../entities/question.entity.js';
 import { QuestionStatus } from '../enums/question-status.enum.js';
 
-/** Cổng để module khác hỏi về ngân hàng câu hỏi. Chỉ câu đã duyệt (APPROVED) mới thuộc ngân hàng. */
+/** Public facade for querying approved question bank counts. */
 @Injectable()
 export class QuestionBankFacade {
   constructor(@InjectRepository(Question) private readonly questions: Repository<Question>) {}
 
-  /** Số câu đã duyệt của từng topic; topic chưa có câu nào thì không có trong kết quả. */
+  /** Approved question counts per KC; topics with 0 questions are omitted. */
   async countApprovedByKc(kcIds: readonly string[]): Promise<Map<string, number>> {
     if (kcIds.length === 0) return new Map();
     const rows = await this.questions

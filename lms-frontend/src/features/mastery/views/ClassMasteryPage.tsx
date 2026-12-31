@@ -29,13 +29,13 @@ const ClassMasteryContent = ({ data }: { data: ClassMastery }) => {
         <StatCard
           label="Class average"
           value={
-            avg === null ? '—' : <span style={{ color: masteryLevel(avg).color }}>{toPercent(avg)}%</span>
+            avg === null ? '-' : <span style={{ color: masteryLevel(avg).color }}>{toPercent(avg)}%</span>
           }
           hint={avg === null ? undefined : masteryLevel(avg).label}
         />
         <StatCard
           label="Weakest topic"
-          value={<span className="line-clamp-1 text-lg">{summary.weakestTopic?.topic.name ?? '—'}</span>}
+          value={<span className="line-clamp-1 text-lg">{summary.weakestTopic?.topic.name ?? '-'}</span>}
           hint={
             summary.weakestTopic?.average == null
               ? undefined

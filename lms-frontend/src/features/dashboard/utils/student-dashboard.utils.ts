@@ -35,7 +35,7 @@ export const formatWorkDeadline = (
 ): string => {
   if (status === 'LIVE') return 'Live now';
   const ts = new Date(dueAt).getTime();
-  if (Number.isNaN(ts)) return '—';
+  if (Number.isNaN(ts)) return '-';
 
   const diffMs = ts - nowMs;
   const absHours = Math.floor(Math.abs(diffMs) / (60 * 60 * 1000));

@@ -71,9 +71,7 @@ export interface LecturerAnalytics {
   readonly atRiskStudents: LecturerAnalyticsAtRiskStudent[];
 }
 
-// ---------------------------------------------------------------------------
 // Class detail: `GET /api/classes/:id/analytics`
-// ---------------------------------------------------------------------------
 
 export interface ClassAnalyticsKc {
   readonly kcId: string;

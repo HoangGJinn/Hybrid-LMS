@@ -269,7 +269,7 @@ const SubmissionRow = ({
         className="mt-4 grid gap-3 sm:grid-cols-[8rem_1fr_auto] sm:items-end"
       >
         <div className="space-y-1">
-          <Label htmlFor={`score-${row.id}`}>Score (0–{MAX_SCORE})</Label>
+          <Label htmlFor={`score-${row.id}`}>Score (0-{MAX_SCORE})</Label>
           <Input
             id={`score-${row.id}`}
             type="number"
@@ -354,7 +354,7 @@ const AssignmentSpeedGraderDialog = ({
   return (
     <dialog
       ref={dialogRef}
-      aria-label={`SpeedGrader — ${assignmentTitle}`}
+      aria-label={`SpeedGrader - ${assignmentTitle}`}
       onCancel={(event) => {
         if (document.fullscreenElement) {
           event.preventDefault();
@@ -398,7 +398,7 @@ const AssignmentSpeedGraderDialog = ({
                   <option key={row.id} value={row.id}>
                     {row.studentName}
                     {row.studentCode ? ` (${row.studentCode})` : ''}
-                    {row.score !== null ? ` — ${row.score.toFixed(2)}/${MAX_SCORE}` : ' — Pending'}
+                    {row.score !== null ? ` - ${row.score.toFixed(2)}/${MAX_SCORE}` : ' - Pending'}
                   </option>
                 ))}
               </select>
@@ -562,7 +562,7 @@ const AssignmentSpeedGraderBody = ({
 
       <form onSubmit={handleSubmit} className="mt-4 flex flex-1 flex-col gap-4">
         <div className="space-y-1.5">
-          <Label htmlFor={`sg-score-${row.id}`}>Score (0–{MAX_SCORE})</Label>
+          <Label htmlFor={`sg-score-${row.id}`}>Score (0-{MAX_SCORE})</Label>
           <Input
             id={`sg-score-${row.id}`}
             type="number"

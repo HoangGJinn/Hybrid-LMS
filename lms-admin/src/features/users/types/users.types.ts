@@ -64,7 +64,7 @@ export interface UpdateUserPayload {
 /** Account filter of the list pages, one option per badge. `isActive` / `hasLoggedIn` / `isDeleted` are derived from it. */
 export type AccountFilter = 'all' | 'active' | 'pending' | 'inactive' | 'removed';
 
-/** What a row's badge says: Pending (never signed in) → Active, Inactive (deactivated), or Removed (permanently deleted). */
+/** What a row's badge says: Pending (never signed in) -> Active, Inactive (deactivated), or Removed (permanently deleted). */
 export type AccountState = 'pending' | 'active' | 'inactive' | 'removed';
 
 /** One class taught by a lecturer or enrolled in by a student (mirrors backend `ClassListExportRow`). */

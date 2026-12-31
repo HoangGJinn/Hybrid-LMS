@@ -13,15 +13,12 @@ import { toGeminiSchema } from './gemini-schema.util.js';
 import type { GeminiFileRef, GeminiUsage } from './gemini.types.js';
 
 export interface CallJsonOptions {
-  /** Nhãn để thống kê theo giai đoạn (question | roadmap | feedback ...). */
   kind?: string;
   systemInstruction?: string;
   temperature?: number;
-  /** File (PDF...) đã upload qua Files API, được đặt trước prompt trong cùng một lượt. */
   file?: GeminiFileRef;
 }
 
-/** Gửi cả file PDF lớn nên cần timeout dài hơn cuộc gọi chỉ có text. */
 const FILE_CALL_MIN_TIMEOUT_MS = 120_000;
 const FILE_POLL_ATTEMPTS = 10;
 const FILE_POLL_INTERVAL_MS = 2_000;
@@ -128,14 +125,12 @@ const wrapNetworkError = (err: unknown, timeoutMs: number): Error => {
   return new GeminiTransientError(`Lỗi mạng: ${e.message}`);
 };
 
-/** Mọi giai đoạn dùng Gemini đều gọi qua lớp này (thường qua hàng đợi BullMQ). */
+/** Core Gemini HTTP client used by the BullMQ worker. */
 @Injectable()
 export class GeminiService {
   private readonly logger = new Logger(GeminiService.name);
 
-  /** model -> thời điểm (ms) hết "nghỉ" sau khi bị 503. */
   private readonly cooldown = new Map<string, number>();
-  /** model -> thời điểm (ms) Google báo hết hạn mức ngày (429 PerDay); tự mở lại sau mốc này. */
   private readonly exhaustedUntil = new Map<string, number>();
 
   constructor(
@@ -153,8 +148,7 @@ export class GeminiService {
   }
 
   /**
-   * Chọn model còn dùng được: chưa hết hạn mức ngày, không đang "nghỉ" vì 503.
-   * Không còn model nào => ném lỗi NGAY (không gọi Google, không tốn request).
+   * Picks an available model not in 503 cooldown or daily quota exhaustion.
    */
   private async pickModel(): Promise<string> {
     const now = Date.now();
@@ -184,9 +178,7 @@ export class GeminiService {
   }
 
   /**
-   * Gọi Gemini với responseMimeType=application/json + responseSchema (sinh từ Zod),
-   * rồi validate lại bằng chính Zod schema đó. Retry có backoff cho lỗi tạm thời / JSON sai.
-   * 429 ném GeminiRateLimitError để hàng đợi chờ rồi thử lại.
+   * Calls Gemini with JSON responseSchema from Zod, validates the result, and retries transient errors.
    */
   async callJson<T>(prompt: string, schema: z.ZodType<T>, opts: CallJsonOptions = {}): Promise<T> {
     const responseSchema = toGeminiSchema(schema);
@@ -213,13 +205,12 @@ export class GeminiService {
   }
 
   /**
-   * 503 / hết RPD: KHÔNG retry dồn dập. Cho model đó nghỉ rồi thử model dự phòng;
-   * nếu không còn model nào, pickModel ném lỗi để worker đưa job về hàng đợi (không tốn request).
+   * On 503 or RPD exhaustion, cool down the model and try the fallback before requeuing.
    */
   private recordModelUnavailable(model: string, err: unknown): boolean {
     if (err instanceof GeminiOverloadedError) {
       this.cooldown.set(model, Date.now() + this.overloadMs);
-      this.logger.warn(`Model ${model} quá tải (503) – nghỉ ${Math.round(this.overloadMs / 1000)}s`);
+      this.logger.warn(`Model ${model} quá tải (503) - nghỉ ${Math.round(this.overloadMs / 1000)}s`);
       return true;
     }
     if (err instanceof GeminiQuotaExhaustedError) {
@@ -231,9 +222,8 @@ export class GeminiService {
   }
 
   /**
-   * Đưa file lên Gemini Files API (resumable upload) rồi chờ file ACTIVE.
-   * Chỉ trả về tham chiếu; nội dung file không đi qua Redis/BullMQ. File trên Gemini tự hết hạn,
-   * nên mỗi lần sinh câu hỏi upload lại thay vì lưu uri lâu dài.
+   * Uploads a file via Gemini Files API (resumable) and polls until ACTIVE.
+   * Returns only the file reference so binary payloads stay out of Redis.
    */
   async uploadFile(data: Buffer, mimeType: string, displayName: string): Promise<GeminiFileRef> {
     const base = new URL(this.cfg.baseUrl);
@@ -344,7 +334,7 @@ export class GeminiService {
     if (!parsed.success) {
       await this.metrics.recordInvalid(kind);
       const msg = parsed.error.issues.slice(0, 3).map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
-      throw new GeminiInvalidResponseError(`sai schema – ${msg}`);
+      throw new GeminiInvalidResponseError(`sai schema - ${msg}`);
     }
     return parsed.data;
   }
@@ -410,13 +400,13 @@ export class GeminiService {
       }
       return new GeminiRateLimitError(message, this.parseRetryDelay(data, retryAfterHeader));
     }
-    // 503 khi gọi generateContent = model quá tải; riêng upload file coi là lỗi tạm thời thường.
+    // Treat 503 on generateContent as model overload; treat upload 503 as transient.
     if (status === 503 && model) return new GeminiOverloadedError(message, model);
     if (status === 408 || status >= 500) return new GeminiTransientError(message, status);
     return new GeminiPermanentError(message, status);
   }
 
-  /** 429 do hết hạn mức THEO NGÀY (quotaId có "PerDay") – khác 429 theo phút. */
+  /** Distinguishes daily RPD 429 (PerDay) from per-minute rate limits. */
   private isDailyQuota(data: any, message: string): boolean { // eslint-disable-line @typescript-eslint/no-explicit-any
     const details: any[] = data?.error?.details ?? []; // eslint-disable-line @typescript-eslint/no-explicit-any
     const violations = details.flatMap((d) => d?.violations ?? []);
@@ -424,7 +414,6 @@ export class GeminiService {
     return /per\s*day|perday/i.test(message);
   }
 
-  /** Đọc thời gian chờ từ RetryInfo ("34s") hoặc header Retry-After. */
   private parseRetryDelay(data: any, header: string | null): number | null { // eslint-disable-line @typescript-eslint/no-explicit-any
     const info = (data?.error?.details ?? []).find((d: { '@type'?: string }) => d['@type']?.includes('RetryInfo'));
     const m = /^([\d.]+)s$/.exec(info?.retryDelay ?? '');

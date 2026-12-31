@@ -16,7 +16,7 @@ import { QueryMyClassesDto } from '../dto/query-my-classes.dto.js';
  * Facade pattern for inter-module communication.
  * Other modules (such as Content, Assessment, Attendance) MUST interact via AcademicFacade,
  * NOT via ClassService/SubjectService/SemesterService directly.
- * Only read-only projections (ClassView, SubjectView, SemesterView) are exposed — never raw entities.
+ * Only read-only projections (ClassView, SubjectView, SemesterView) are exposed - never raw entities.
  */
 @Injectable()
 export class AcademicFacade {

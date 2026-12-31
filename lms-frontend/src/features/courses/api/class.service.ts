@@ -10,8 +10,8 @@ import { get, post } from '@core/api/http';
 import { toSectionsPayload } from '../utils/section-payload';
 
 export const classService = {
-  // ----- shared: backend resolves role from JWT -----
-  /** Classes for the signed-in user (student → enrolled, lecturer → teaching). */
+  // Shared: backend resolves role from JWT
+  /** Classes for the signed-in user (student -> enrolled, lecturer -> teaching). */
   getMyClasses: (): Promise<ClassRoom[]> => get('/api/classes/my'),
 
   /** Paginated, filtered, and searchable classes for current user. */
@@ -35,7 +35,7 @@ export const classService = {
       ? delay(mockSections.filter((s) => s.classId === classId))
       : get(`/api/classes/${classId}/sections`),
 
-  // ----- lecturer: re-uses the same my-classes endpoint -----
+  // Lecturer: reuses my-classes endpoint
   getLecturerClasses: (): Promise<ClassRoom[]> => get('/api/classes/my'),
 
   saveSections: (classId: string, sections: Section[]): Promise<Section[]> => {

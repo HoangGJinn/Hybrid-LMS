@@ -27,7 +27,7 @@ const FeedbackItem = ({ feedback }: { feedback: KcFeedback }) => (
           {feedback.weakPoints.map((point) => (
             <li key={point.label}>
               <span className="font-medium text-foreground">{point.label}</span>
-              {point.detail && ` — ${point.detail}`}
+              {point.detail && ` - ${point.detail}`}
               {point.pages.length > 0 && ` (trang ${point.pages.join(', ')})`}
             </li>
           ))}

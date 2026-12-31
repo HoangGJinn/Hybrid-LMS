@@ -10,7 +10,7 @@ import { Student } from '../../user/entities/student.entity.js';
 import { KnowledgeComponent } from '../../document/entities/knowledge-component.entity.js';
 import { numericTransformer } from '../../../common/transformers/numeric.transformer.js';
 
-/** p_know của BKT cơ bản. 4 tham số BKT là cấu hình chung (bkt.util.ts) nên không lưu theo từng dòng. */
+/** Current BKT p_know estimate (0..1). */
 @Entity('student_kc_mastery')
 @Unique('uq_student_kc', ['studentId', 'kcId'])
 export class StudentKcMastery {

@@ -36,7 +36,7 @@ export default function GeminiPage() {
     mutationFn: (k: GeminiKind) => geminiService.runTest(k),
     onSuccess: (r) => {
       setOutput(JSON.stringify(r, null, 2));
-      toast.success(`Gemini OK (${r.kind}) – ${r.elapsedMs}ms`);
+      toast.success(`Gemini OK (${r.kind}) - ${r.elapsedMs}ms`);
       void refetch();
     },
     onError: (e: Error) => toast.error(e.message),

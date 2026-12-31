@@ -448,7 +448,7 @@ export const AuditDetailModal = ({
         <button
           type="button"
           aria-label="Next event"
-          title="Next event (→)"
+          title="Next event (->)"
           disabled={!hasNext}
           onClick={() => onNavigate('next')}
           className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border bg-card p-0 text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"

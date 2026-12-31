@@ -32,7 +32,7 @@ export class ZaloPollingService implements OnApplicationBootstrap, OnModuleDestr
     try {
       await this.bot.deleteWebhook(); // polling và webhook loại trừ nhau
     } catch {
-      /* chưa đặt webhook thì bỏ qua */
+      /* ignore if webhook was not set */
     }
     this.logger.log('Zalo polling bắt đầu');
 

@@ -1,4 +1,4 @@
-/** Hạn mức theo ngày (RPD) của Gemini reset lúc nửa đêm giờ Pacific. */
+/** Gemini daily quota resets at midnight Pacific Time. */
 const TZ = 'America/Los_Angeles';
 export const QUOTA_TZ = TZ;
 
@@ -13,7 +13,6 @@ export const msUntilPtMidnight = (ms: number): number => {
   return ((24 - get('hour')) * 3600 - get('minute') * 60 - get('second')) * 1000;
 };
 
-/** "3 giờ 20 phút" / "45 phút" – dùng trong thông báo hết hạn mức. */
 export const formatWait = (ms: number): string => {
   const totalMin = Math.max(1, Math.ceil(ms / 60_000));
   const h = Math.floor(totalMin / 60);

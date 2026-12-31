@@ -228,7 +228,7 @@ export const CatalogImportPanel = <Row,>({
                         {row.line}
                       </td>
                       <td className="px-3 py-2">
-                        {row.code ?? "—"}
+                        {row.code ?? "-"}
                         {row.name && (
                           <span className="block text-xs text-muted-foreground">
                             {row.name}

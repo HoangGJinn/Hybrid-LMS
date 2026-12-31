@@ -45,8 +45,8 @@ export class SemesterService {
       action: AuditAction.SEMESTER_CREATED,
       entityType: AuditEntityType.SEMESTER,
       entityId: created.id,
-      entityLabel: `${created.semesterCode} — ${created.name}`,
-      summary: `Created semester ${created.semesterCode} — ${created.name}`,
+      entityLabel: `${created.semesterCode} - ${created.name}`,
+      summary: `Created semester ${created.semesterCode} - ${created.name}`,
       metadata: {
         semesterCode: created.semesterCode,
         startDate: created.startDate,
@@ -116,8 +116,8 @@ export class SemesterService {
           action: AuditAction.SEMESTER_UPDATED,
           entityType: AuditEntityType.SEMESTER,
           entityId: updated.id,
-          entityLabel: `${updated.semesterCode} — ${updated.name}`,
-          summary: `Updated semester ${updated.semesterCode} — ${updated.name}`,
+          entityLabel: `${updated.semesterCode} - ${updated.name}`,
+          summary: `Updated semester ${updated.semesterCode} - ${updated.name}`,
           changes,
         });
       }
@@ -133,8 +133,8 @@ export class SemesterService {
       action: AuditAction.SEMESTER_DELETED,
       entityType: AuditEntityType.SEMESTER,
       entityId: semester.id,
-      entityLabel: `${semester.semesterCode} — ${semester.name}`,
-      summary: `Deleted semester ${semester.semesterCode} — ${semester.name}`,
+      entityLabel: `${semester.semesterCode} - ${semester.name}`,
+      summary: `Deleted semester ${semester.semesterCode} - ${semester.name}`,
       metadata: {
         semesterCode: semester.semesterCode,
         name: semester.name,

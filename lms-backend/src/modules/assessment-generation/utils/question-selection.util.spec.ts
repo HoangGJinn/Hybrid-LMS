@@ -12,7 +12,7 @@ import {
   type TopicProfile,
 } from './question-selection.util.js';
 
-/** Bộ sinh số ngẫu nhiên cố định (mulberry32) để kết quả lặp lại được. */
+/** Deterministic PRNG (mulberry32) for reproducible tests. */
 const seeded = (seed: number): Rng => () => {
   seed |= 0;
   seed = (seed + 0x6d2b79f5) | 0;

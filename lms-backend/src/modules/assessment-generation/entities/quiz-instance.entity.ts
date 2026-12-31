@@ -42,7 +42,7 @@ export class QuizInstance {
   @JoinColumn({ name: 'subject_id' })
   subject: Subject | null;
 
-  /** Chỉ có giá trị với practice_topic. */
+  /** Populated for practice_topic sessions only. */
   @Column({ name: 'kc_id', type: 'uuid', nullable: true })
   kcId: string | null;
 
@@ -50,11 +50,11 @@ export class QuizInstance {
   @JoinColumn({ name: 'kc_id' })
   knowledgeComponent: KnowledgeComponent | null;
 
-  /** null = không giới hạn số câu (sinh viên tự bấm kết thúc). */
+  /** Null means unlimited questions until the student finishes manually. */
   @Column({ name: 'num_questions', type: 'int', nullable: true })
   numQuestions: number | null;
 
-  /** Chỉ dùng cho mock_exam. */
+  /** Used for mock_exam sessions only. */
   @Column({ name: 'time_limit_seconds', type: 'int', nullable: true })
   timeLimitSeconds: number | null;
 
@@ -83,9 +83,9 @@ export class QuizInstance {
   @Column({ name: 'student_notified', default: false })
   studentNotified: boolean;
 
-  // ---- Cột của luồng cũ (quiz sinh riêng cho từng sinh viên), giờ để nullable ----
+  // Legacy columns kept nullable for backwards compatibility
 
-  /** @deprecated Luồng mới không gọi Gemini lúc làm bài. */
+  /** @deprecated Practice sessions now draw directly from the question bank. */
   @Column({ name: 'generation_job_id', type: 'uuid', nullable: true })
   generationJobId: string | null;
 

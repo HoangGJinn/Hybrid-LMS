@@ -42,7 +42,6 @@ export class GeminiAdminController {
   }
 }
 
-/** Khi chưa cấu hình GEMINI_API_KEY, trang admin vẫn nhận được phản hồi rõ ràng. */
 @ApiTags('Admin Gemini')
 @Controller('admin/gemini')
 @Auth(Role.ADMIN)

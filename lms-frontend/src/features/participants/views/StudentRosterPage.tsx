@@ -97,7 +97,7 @@ const StudentRosterPage = () => {
                         </p>
                       </td>
                       <td className="p-3">{s.studentCode}</td>
-                      <td className="p-3">{s.avgScore ?? '—'}</td>
+                      <td className="p-3">{s.avgScore ?? '-'}</td>
                       <td className="p-3">
                         <div className="flex items-center gap-2">
                           <Bar

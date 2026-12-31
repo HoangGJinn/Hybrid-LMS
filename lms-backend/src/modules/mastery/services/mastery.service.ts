@@ -48,7 +48,6 @@ export class MasteryService {
     private readonly documents: DocumentFacade,
   ) {}
 
-  /** Mastery theo KC của sinh viên (chỉ KC đã có ít nhất một lần làm), kèm số câu đúng, xu hướng gần đây và các khoá học chứa topic. */
   async listKcMastery(studentId: string): Promise<KcMasteryView[]> {
     const rows = await this.mastery.find({
       where: { studentId, attemptsCount: MoreThan(0) },
@@ -66,7 +65,6 @@ export class MasteryService {
     return rows.map((row) => KcMasteryView.from(row, stats.get(row.kcId), courses.get(row.kcId)));
   }
 
-  /** Các câu trả lời gần nhất đã làm thay đổi mastery của một topic, cũ → mới. */
   async getKcHistory(studentId: string, kcId: string): Promise<KcHistoryEntryView[]> {
     const rows = await this.mastery.query<HistoryRow[]>(
       `SELECT h.answer_id AS "answerId", a.answered_at AS "answeredAt", a.is_correct AS "isCorrect",
@@ -92,7 +90,6 @@ export class MasteryService {
       .reverse();
   }
 
-  /** Giảng viên: mọi sinh viên của lớp đối chiếu với mọi topic của tài liệu trong lớp. */
   async getClassMastery(classId: string, user: AuthenticatedUser): Promise<ClassMasteryView> {
     const [roster, topics] = await Promise.all([
       this.academic.getClassRoster(classId, user),
@@ -124,9 +121,7 @@ export class MasteryService {
   }
 
   /**
-   * Với mỗi topic, các lớp sinh viên đang học (còn hoạt động) có tài liệu hiển thị gắn topic đó.
-   * Điều kiện hiển thị giống trang dashboard của sinh viên: section và item còn hiển thị, chưa bị xoá.
-   * Sắp xếp theo mã lớp để thứ tự ổn định giữa các lần gọi.
+   * Maps each topic to active enrolled classes containing visible documents for that topic.
    */
   private async loadCourses(
     studentId: string,

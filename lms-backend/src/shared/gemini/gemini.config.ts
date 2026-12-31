@@ -9,8 +9,7 @@ const num = (v: string | undefined, fallback: number): number => {
 };
 
 /**
- * Toàn bộ cấu hình Gemini lấy từ biến môi trường – KHÔNG viết cứng key/model/hạn mức.
- * Hạn mức (RPM/TPM/RPD) phải lấy từ trang Rate limits của project trong Google AI Studio.
+ * All Gemini keys, models, and rate limits come from environment variables.
  */
 @Injectable()
 export class GeminiConfig {
@@ -21,11 +20,9 @@ export class GeminiConfig {
   readonly maxRetries: number;
   readonly backoffBaseMs: number;
   readonly backoffMaxMs: number;
-  /** Hạn mức thật của project (AI Studio). */
   readonly rpm: number;
   readonly tpm: number | null;
   readonly rpd: number | null;
-  /** Hệ số an toàn (0-1) để không chạm sát hạn mức. */
   readonly headroom: number;
   readonly effectiveRpm: number;
   readonly concurrency: number;
@@ -34,13 +31,10 @@ export class GeminiConfig {
   readonly tier: 'free' | 'paid';
   readonly allowRealContent: boolean;
   readonly redisUrl: string;
-  /** Model dự phòng khi model chính quá tải (503) hoặc hết hạn mức ngày. Mỗi model có quota/hàng tải riêng. */
+  /** Fallback model used when the primary model returns 503 or hits daily quota. */
   readonly fallbackModel: string | null;
-  /** RPD của model dự phòng (mặc định = RPD của model chính). */
   readonly fallbackRpd: number | null;
-  /** Khi 503: tạm nghỉ model đó và đưa job về hàng đợi sau khoảng này. */
   readonly overloadWaitMs: number;
-  /** Số lần tối đa job được đưa về hàng đợi vì 503 trước khi báo lỗi. */
   readonly overloadMaxRequeues: number;
 
   constructor(cfg: ConfigService) {
@@ -78,7 +72,6 @@ export class GeminiConfig {
     this.overloadMaxRequeues = num(cfg.get('GEMINI_OVERLOAD_MAX_REQUEUES'), 4);
   }
 
-  /** Thứ tự ưu tiên: model chính rồi model dự phòng (nếu có). */
   get models(): string[] {
     return this.fallbackModel ? [this.model, this.fallbackModel] : [this.model];
   }

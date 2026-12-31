@@ -67,7 +67,7 @@ const RosterExportCard = () => {
             onChange={(event) => setSemesterId(event.target.value)}
             options={semesters.map((s) => ({
               value: s.id,
-              label: `${s.semesterCode} — ${s.name}`,
+              label: `${s.semesterCode} - ${s.name}`,
             }))}
             disabled={isPending}
           />

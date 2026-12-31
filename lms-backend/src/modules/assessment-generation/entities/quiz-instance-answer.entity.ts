@@ -12,7 +12,7 @@ import { QuizInstanceQuestion } from './quiz-instance-question.entity.js';
 import { QuestionOption } from './question-option.entity.js';
 import { Student } from '../../user/entities/student.entity.js';
 
-/** = "attempt" trong báo cáo. Mỗi câu được phát có tối đa một câu trả lời. */
+/** At most one answer per dealt question in a quiz session. */
 @Entity('quiz_instance_answers')
 @Unique('uq_answer_question_student', ['questionId', 'studentId'])
 @Index('idx_answer_student_answered', ['studentId', 'answeredAt'])
@@ -47,7 +47,7 @@ export class QuizInstanceAnswer {
   @CreateDateColumn({ name: 'answered_at', type: 'timestamptz' })
   readonly answeredAt: Date;
 
-  /** @deprecated Luồng cũ lưu chuỗi đáp án; dùng selected_option_id. */
+  /** @deprecated Legacy answer string; use selected_option_id instead. */
   @Column({ name: 'selected_option', type: 'varchar', length: 255, nullable: true })
   selectedOption: string | null;
 }

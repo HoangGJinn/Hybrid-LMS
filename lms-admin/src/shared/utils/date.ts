@@ -1,18 +1,18 @@
-/** Locale date such as "18/10/2026"; "—" for empty or invalid input. */
+/** Locale date such as "18/10/2026"; "-" for empty or invalid input. */
 export const formatDate = (value: string | Date | null | undefined): string => {
-  if (!value) return '—';
+  if (!value) return '-';
   const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('en-GB');
+  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleDateString('en-GB');
 };
 
-/** Locale date and time such as "18/10/2026, 14:30:05"; "—" for empty or invalid input. */
+/** Locale date and time such as "18/10/2026, 14:30:05"; "-" for empty or invalid input. */
 export const formatDateTime = (
   value: string | Date | null | undefined,
 ): string => {
-  if (!value) return '—';
+  if (!value) return '-';
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime())
-    ? '—'
+    ? '-'
     : date.toLocaleString('en-GB', {
         day: '2-digit',
         month: '2-digit',
@@ -29,9 +29,9 @@ export const formatRelativeTime = (
   value: string | Date | null | undefined,
   now: Date = new Date(),
 ): string => {
-  if (!value) return '—';
+  if (!value) return '-';
   const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
+  if (Number.isNaN(date.getTime())) return '-';
   const diffSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
   if (diffSeconds < 60) return 'Just now';
   const diffMinutes = Math.floor(diffSeconds / 60);

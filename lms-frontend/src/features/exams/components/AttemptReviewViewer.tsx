@@ -397,7 +397,7 @@ export const AttemptReviewViewer = ({
   return (
     <div className="space-y-5">
       <PageHeader
-        title={`${review.examName} — Attempt #${review.attemptNumber} Review`}
+        title={`${review.examName} - Attempt #${review.attemptNumber} Review`}
         subtitle={`Score: ${displayScore.toFixed(2)} / 10 · ${review.correctCount} / ${review.totalQuestions} correct (${percentage}%)`}
         actions={
           <Button variant="outline" onClick={onBack}>
@@ -868,7 +868,7 @@ export const AttemptReviewViewer = ({
                       {originalIndex + 1}
                     </span>
                     <span className="mt-0.5 text-[9px] leading-none">
-                      {isCorrect ? '✓' : isIncorrect ? '✗' : '–'}
+                      {isCorrect ? '✓' : isIncorrect ? '✗' : '-'}
                     </span>
                   </button>
                 );

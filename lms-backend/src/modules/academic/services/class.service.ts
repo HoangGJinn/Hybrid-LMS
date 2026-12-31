@@ -96,8 +96,8 @@ export class ClassService {
       action: AuditAction.CLASS_CREATED,
       entityType: AuditEntityType.CLASS,
       entityId: view.id,
-      entityLabel: `${view.classCode} — ${view.name}`,
-      summary: `Created course ${view.classCode} — ${view.name}`,
+      entityLabel: `${view.classCode} - ${view.name}`,
+      summary: `Created course ${view.classCode} - ${view.name}`,
       metadata: {
         subjectCode: view.subjectCode,
         semesterCode: view.semesterCode,
@@ -232,8 +232,8 @@ export class ClassService {
           action: AuditAction.CLASS_UPDATED,
           entityType: AuditEntityType.CLASS,
           entityId: view.id,
-          entityLabel: `${view.classCode} — ${view.name}`,
-          summary: `Updated course ${view.classCode} — ${view.name}`,
+          entityLabel: `${view.classCode} - ${view.name}`,
+          summary: `Updated course ${view.classCode} - ${view.name}`,
           changes,
         });
       }
@@ -267,8 +267,8 @@ export class ClassService {
       action: AuditAction.CLASS_DEACTIVATED,
       entityType: AuditEntityType.CLASS,
       entityId: view.id,
-      entityLabel: `${view.classCode} — ${view.name}`,
-      summary: `Deactivated course ${view.classCode} — ${view.name}`,
+      entityLabel: `${view.classCode} - ${view.name}`,
+      summary: `Deactivated course ${view.classCode} - ${view.name}`,
       changes: { isActive: { from: true, to: false } },
       metadata: { endedAt: view.endedAt },
     });
@@ -299,8 +299,8 @@ export class ClassService {
       action: AuditAction.CLASS_REMOVED,
       entityType: AuditEntityType.CLASS,
       entityId: view.id,
-      entityLabel: `${view.classCode} — ${view.name}`,
-      summary: `Permanently removed course ${view.classCode} — ${view.name}`,
+      entityLabel: `${view.classCode} - ${view.name}`,
+      summary: `Permanently removed course ${view.classCode} - ${view.name}`,
       changes: {
         isActive: { from: cls.isActive, to: false },
         deletedAt: { from: null, to: view.deletedAt ?? null },

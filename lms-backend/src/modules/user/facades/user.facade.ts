@@ -10,7 +10,7 @@ import { Role } from '../../../common/enums/role.enum.js';
 /**
  * Facade pattern for inter-module communication.
  * Other modules (like AuthModule) MUST interact via UserFacade, NOT UserService directly.
- * Only UserView (read-only projection) is exposed — never raw User entities.
+ * Only UserView (read-only projection) is exposed - never raw User entities.
  */
 @Injectable()
 export class UserFacade {

@@ -174,7 +174,7 @@ const AppShell = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'b') return;
       const el = e.target as HTMLElement | null;
-      // không chặn Ctrl+B (in đậm) khi đang gõ trong ô nhập liệu
+      // Do not hijack Ctrl+B when typing inside an input
       if (el?.closest('input, textarea, [contenteditable="true"]')) return;
       e.preventDefault();
       toggleSidebar();

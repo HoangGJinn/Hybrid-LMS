@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
-// Bỏ minItems/maxItems/minimum/maximum: các giới hạn này (nhất là khi lồng nhau)
-// làm Gemini báo "constraint that has too many states for serving".
-// Ràng buộc vẫn được Zod kiểm tra lại ở GeminiService.parseAndValidate.
+// Strip minItems/maxItems/minimum/maximum because Gemini rejects overly constrained schemas;
+// Zod still validates these constraints in GeminiService.parseAndValidate.
 const ALLOWED_KEYS = new Set([
   'type', 'format', 'description', 'nullable', 'enum', 'items', 'properties',
   'required', 'anyOf',
@@ -44,7 +43,7 @@ function convert(node: any): any {
   return out;
 }
 
-/** Zod là nguồn sự thật duy nhất: sinh responseSchema (tập con OpenAPI của Gemini) từ Zod schema. */
+/** Converts a Zod schema into Gemini OpenAPI-subset responseSchema. */
 export function toGeminiSchema(schema: z.ZodType): Record<string, unknown> {
   const json = z.toJSONSchema(schema, { target: 'openapi-3.0', io: 'output' });
   return convert(json);

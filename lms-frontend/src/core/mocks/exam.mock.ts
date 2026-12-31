@@ -15,7 +15,7 @@ export const mockExamSchedules: ExamSchedule[] = [
   {
     id: 'e2',
     classId: 'c2',
-    examName: 'Quiz 2 — Memory Management',
+    examName: 'Quiz 2 - Memory Management',
     startTime: '2026-10-18T13:00:00Z',
     endTime: '2026-10-18T13:45:00Z',
   },

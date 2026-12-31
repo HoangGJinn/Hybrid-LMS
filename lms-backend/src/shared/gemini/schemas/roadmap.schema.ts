@@ -3,8 +3,7 @@ import { z } from 'zod';
 export const ROADMAP_ACTIONS = ['read', 'practice', 'review'] as const;
 
 /**
- * Khớp các trường của RoadmapItem nhưng không đụng DB.
- * Giới hạn số (0-100, 1-5, ...) không đưa vào responseSchema của Gemini; roadmap-normalize.util kẹp lại sau khi nhận kết quả.
+ * Mirrors RoadmapItem fields; numeric bounds are clamped in roadmap-normalize.util.
  */
 export const RoadmapItemSchema = z.object({
   kcId: z.string().min(1).describe('ID knowledge component lấy đúng từ dữ liệu đầu vào'),

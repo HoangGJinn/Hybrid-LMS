@@ -9,7 +9,7 @@ import type { SubjectTopicView } from '../types/subject-topic.type.js';
 
 const PDF_CONTENT_TYPE = 'application/pdf';
 
-/** Cổng duy nhất để module khác đọc tài liệu (Facade pattern của dự án). */
+/** Public facade for reading document and KC metadata across modules. */
 @Injectable()
 export class DocumentFacade {
   constructor(
@@ -19,7 +19,6 @@ export class DocumentFacade {
     private readonly kcRepository: KnowledgeComponentRepository,
   ) {}
 
-  /** Topic (KC) của các môn học kèm topic tiên quyết, theo thứ tự trong môn; dùng để lập lộ trình học. */
   async getSubjectTopics(subjectIds: readonly string[]): Promise<SubjectTopicView[]> {
     const topics = await this.kcRepository.findBySubjectIds(subjectIds);
     const links = await this.kcRepository.findPrerequisiteLinks(topics.map((kc) => kc.id));
@@ -43,12 +42,10 @@ export class DocumentFacade {
     );
   }
 
-  /** Các đoạn tài liệu liên quan nhất của mỗi topic (có thể rỗng khi tài liệu chưa được phân đoạn theo topic). */
   getTopSegmentIds(kcIds: readonly string[], perKc = 3): Promise<Map<string, string[]>> {
     return this.kcRepository.findTopSegmentIds(kcIds, perKc);
   }
 
-  /** Tài liệu của một lớp (id, tiêu đề, topic) cho giảng viên quản lý lớp đó; dùng để gom ngân hàng câu hỏi theo khoá học. */
   async getClassDocuments(
     classId: string,
     user: AuthenticatedUser,
@@ -59,7 +56,6 @@ export class DocumentFacade {
     return documents.map((d) => ({ id: d.id, title: d.title, kcId: d.kcId }));
   }
 
-  /** Topic (KC) của các tài liệu trong lớp, theo tên; giảng viên quản lý lớp đó. Dùng để dựng bảng mastery của lớp. */
   async getClassTopics(
     classId: string,
     user: AuthenticatedUser,
@@ -72,7 +68,6 @@ export class DocumentFacade {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  /** Các tài liệu đã gắn topic của một lớp, cho sinh viên xem được lớp đó; dùng để ôn tổng hợp nhiều topic. */
   async getClassPracticeTargets(
     classId: string,
     user: AuthenticatedUser,
@@ -83,7 +78,6 @@ export class DocumentFacade {
     return documents.flatMap((d) => (d.kcId ? [{ documentId: d.id, kcId: d.kcId }] : []));
   }
 
-  /** Tài liệu đích để import/export câu hỏi: giảng viên quản lý lớp, tài liệu thuộc lớp và đã gắn topic (KC). */
   async getQuestionTarget(
     classId: string,
     documentId: string,
@@ -98,7 +92,6 @@ export class DocumentFacade {
     return { documentId: document.id, kcId: document.kcId, title: document.title };
   }
 
-  /** Tài liệu để sinh viên ôn tập: người xem được lớp, tài liệu thuộc lớp và đã gắn topic (KC). */
   async getPracticeTarget(
     classId: string,
     documentId: string,
@@ -114,8 +107,7 @@ export class DocumentFacade {
   }
 
   /**
-   * Kiểm tra giảng viên được sinh câu hỏi từ tài liệu này: quản lý lớp, tài liệu thuộc lớp (hoặc do chính họ upload), là file PDF
-   * và đã gắn với một topic (KC). Chỉ PDF được gửi thẳng lên Gemini.
+   * Verifies lecturer access to a PDF document linked to a KC before question generation.
    */
   async getGenerationSource(
     classId: string,
@@ -125,7 +117,7 @@ export class DocumentFacade {
     await this.academicFacade.assertCanManageClass(classId, user);
     const [document] = await this.documentRepository.findByIds([documentId]);
     if (!document) throw new NotFoundException('Document not found');
-    // Một PDF vừa upload chưa nằm trong section nào của lớp; chủ tài liệu vẫn được dùng nó.
+    // Newly uploaded PDFs not yet placed in a section remain usable by their uploader.
     const isInClass = await this.contentFacade.isDocumentInClass(classId, documentId);
     if (!isInClass && document.uploadedBy !== user.id) {
       throw new NotFoundException('Document not found in this class');

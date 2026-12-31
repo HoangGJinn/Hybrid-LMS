@@ -1,11 +1,9 @@
 import type { StudentAiFeedback } from '../entities/student-ai-feedback.entity.js';
 
-/** Một điểm yếu cụ thể trong chương, kèm đoạn/trang tài liệu cần đọc lại. */
 export interface FeedbackWeakPoint {
   readonly label: string;
   readonly detail: string;
   readonly segmentIds: string[];
-  /** Số trang (đã sắp xếp, không trùng) của các đoạn nguồn; rỗng khi tài liệu không có thông tin trang. */
   readonly pages: number[];
 }
 
@@ -22,7 +20,6 @@ export interface SaveFeedbackInput {
   readonly correctCount: number;
 }
 
-/** Nhận xét sau quiz của một topic, dùng cho giao diện và làm căn cứ sinh lộ trình. */
 export interface KcFeedbackView {
   readonly id: string;
   readonly quizInstanceId: string;
@@ -32,7 +29,6 @@ export interface KcFeedbackView {
   readonly weakPoints: FeedbackWeakPoint[];
   readonly suggestions: string[];
   readonly performanceLevel: string | null;
-  /** Số câu (đã trả lời) mà nhận xét này dựa trên. */
   readonly answeredCount: number;
   readonly correctCount: number;
   readonly segmentIds: string[];

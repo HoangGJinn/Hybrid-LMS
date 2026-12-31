@@ -21,7 +21,7 @@ export const useAnswerQuestion = (quizId: string) => {
         };
       });
       // Every answer moves the topic's mastery, so refresh it in the background.
-      // Không return: nếu không, nút "Checking…" phải chờ cả lần refetch mastery.
+      // Do not return promise so the UI button does not block on mastery refetch.
       void queryClient.invalidateQueries({ queryKey: masteryKeys.all });
     },
   });

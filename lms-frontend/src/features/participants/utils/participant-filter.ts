@@ -3,9 +3,9 @@ import { getInitial, splitName } from './vietnamese-name';
 
 export interface ParticipantFilters {
   query: string;
-  /** Initial of the given name ("Tên đệm và tên"); '' = all. */
+  /** Initial of the given name; '' = all. */
   given: string;
-  /** Initial of the family name ("Họ"); '' = all. */
+  /** Initial of the family name; '' = all. */
   family: string;
 }
 

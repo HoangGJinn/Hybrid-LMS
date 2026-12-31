@@ -63,7 +63,7 @@ describe('audit-display utilities', () => {
   });
 
   it('formats change values cleanly', () => {
-    expect(formatChangeValue(null)).toBe('—');
+    expect(formatChangeValue(null)).toBe('-');
     expect(formatChangeValue(false)).toBe('false');
     expect(formatChangeValue(['SV01', 'SV02'])).toBe('SV01, SV02');
   });

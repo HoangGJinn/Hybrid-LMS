@@ -40,7 +40,7 @@ const formatClock = (timestamp: number): string =>
         hour: '2-digit',
         minute: '2-digit',
       })
-    : '—';
+    : '-';
 
 const LecturerDashboard = () => {
   const [trendRange, setTrendRange] = useState<LecturerTrendDateRange>(() =>
@@ -137,7 +137,7 @@ const LecturerDashboard = () => {
                         to="/lecturer/grading"
                         className="text-xs font-medium text-brand no-underline hover:underline"
                       >
-                        Open grading desk →
+                        Open grading desk
                       </Link>
                     </div>
                     <div className="flex flex-wrap items-baseline gap-3">
@@ -459,7 +459,7 @@ const LecturerDashboard = () => {
                               Avg{' '}
                               {c.avgScore !== null
                                 ? c.avgScore.toFixed(1)
-                                : '—'}
+                                : '-'}
                             </span>
                             {c.pendingGradingCount > 0 ? (
                               <span className="font-medium text-warning">
@@ -591,7 +591,7 @@ const LecturerDashboard = () => {
                             to="/lecturer/grading"
                             className="text-xs font-medium text-brand no-underline hover:underline"
                           >
-                            View all {filteredQueue.length} in Grading Desk →
+                            View all {filteredQueue.length} in Grading Desk
                           </Link>
                         </div>
                       )}

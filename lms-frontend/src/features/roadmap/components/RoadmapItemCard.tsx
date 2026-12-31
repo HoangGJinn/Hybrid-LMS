@@ -18,7 +18,7 @@ const MasteryShift = ({ before, now }: { before: number | null; now: number | nu
   const up = now > before;
   return (
     <span>
-      Mastery {toPercent(before)}% →{' '}
+      Mastery {toPercent(before)}% {'-> '}
       <span className={up ? 'font-medium text-success' : 'font-medium text-destructive'}>{toPercent(now)}%</span>
     </span>
   );

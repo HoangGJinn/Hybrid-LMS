@@ -12,7 +12,6 @@ export interface GeminiTaskDef {
   readonly systemInstruction: string;
 }
 
-/** Mọi giai đoạn dùng Gemini đăng ký tại đây và đều đi qua GeminiService.callJson. */
 export const GEMINI_TASKS: Record<GeminiKind, GeminiTaskDef> = {
   question: {
     schema: GeneratedQuestionsSchema,

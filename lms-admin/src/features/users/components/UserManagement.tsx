@@ -164,7 +164,7 @@ export const UserManagement = ({ role }: { role: ManagedRole }) => {
     {
       key: 'code',
       header: config.codeLabel,
-      render: (item) => <span className="font-mono text-xs">{item.code ?? '—'}</span>,
+      render: (item) => <span className="font-mono text-xs">{item.code ?? '-'}</span>,
     },
     {
       key: 'status',
@@ -175,7 +175,7 @@ export const UserManagement = ({ role }: { role: ManagedRole }) => {
             {getStatusLabel(role, item.profileStatus)}
           </Badge>
         ) : (
-          '—'
+          '-'
         ),
     },
     {

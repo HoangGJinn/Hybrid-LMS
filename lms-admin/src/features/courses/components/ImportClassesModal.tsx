@@ -42,7 +42,7 @@ const ProblemRow = ({ row }: { row: ClassImportRowResult }) => (
       {row.line}
     </td>
     <td className="px-3 py-2">
-      {row.classCode ?? "—"}
+      {row.classCode ?? "-"}
       {row.name && (
         <span className="block text-xs text-muted-foreground">{row.name}</span>
       )}

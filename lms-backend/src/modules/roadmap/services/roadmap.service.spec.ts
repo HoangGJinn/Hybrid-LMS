@@ -71,7 +71,7 @@ function build(opts: {
   return { service, run };
 }
 
-describe('RoadmapService.generate – nhận xét sau quiz', () => {
+describe('RoadmapService.generate - nhận xét sau quiz', () => {
   it('đưa nhận xét sau quiz của topic vào prompt cùng với BKT', async () => {
     const { service, run } = build({
       topics: [topic('with-feedback'), topic('plain')],
@@ -89,7 +89,7 @@ describe('RoadmapService.generate – nhận xét sau quiz', () => {
   });
 });
 
-describe('RoadmapService.generate – chỉ lập lộ trình cho topic đã có ngân hàng câu hỏi', () => {
+describe('RoadmapService.generate - chỉ lập lộ trình cho topic đã có ngân hàng câu hỏi', () => {
   it('chỉ gửi cho LLM những topic có câu hỏi đã duyệt', async () => {
     const { service, run } = build({
       topics: [topic('with-bank'), topic('no-bank'), topic('empty-bank')],

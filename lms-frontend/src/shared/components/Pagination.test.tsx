@@ -15,7 +15,7 @@ describe('Pagination component', () => {
     render(
       <Pagination page={1} pageSize={6} total={15} onPageChange={vi.fn()} />,
     );
-    expect(screen.getByText('Showing 1–6 of 15')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1-6 of 15')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Page 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Page 2' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Page 3' })).toBeInTheDocument();
@@ -70,7 +70,7 @@ describe('Pagination component', () => {
       />,
     );
 
-    expect(screen.getByText('Showing 41–50 of 100')).toBeInTheDocument();
+    expect(screen.getByText('Showing 41-50 of 100')).toBeInTheDocument();
     expect(screen.getAllByText('…').length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('button', { name: 'Previous page' }));

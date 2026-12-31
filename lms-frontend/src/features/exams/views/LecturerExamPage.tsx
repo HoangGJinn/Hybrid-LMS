@@ -40,7 +40,7 @@ const LecturerExamPage = () => {
         <div className="space-y-4">
           <PageHeader
             title={exam.examName}
-            subtitle={`${formatDateTime(exam.startTime)} → ${formatDateTime(exam.endTime)} · ${exam.durationMinutes} minutes per student · ${exam.maxAttempts === null ? 'Unlimited attempts' : `${exam.maxAttempts} ${exam.maxAttempts === 1 ? 'attempt' : 'attempts'}`} · ${exam.showResults ? 'Results visible' : 'Results hidden'}${exam.shuffleQuestions || exam.shuffleOptions ? ` · Shuffled (${[exam.shuffleQuestions && 'questions', exam.shuffleOptions && 'answers'].filter(Boolean).join(' & ')})` : ''}`}
+            subtitle={`${formatDateTime(exam.startTime)} -> ${formatDateTime(exam.endTime)} · ${exam.durationMinutes} minutes per student · ${exam.maxAttempts === null ? 'Unlimited attempts' : `${exam.maxAttempts} ${exam.maxAttempts === 1 ? 'attempt' : 'attempts'}`} · ${exam.showResults ? 'Results visible' : 'Results hidden'}${exam.shuffleQuestions || exam.shuffleOptions ? ` · Shuffled (${[exam.shuffleQuestions && 'questions', exam.shuffleOptions && 'answers'].filter(Boolean).join(' & ')})` : ''}`}
             actions={
               <Button
                 variant="outline"

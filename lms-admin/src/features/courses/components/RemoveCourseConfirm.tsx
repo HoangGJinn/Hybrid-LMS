@@ -41,7 +41,7 @@ const RemoveBody = ({
     <div className="space-y-4">
       <p className="m-0 text-sm text-muted-foreground">
         <span className="font-semibold text-foreground">
-          {course.classCode} — {course.name}
+          {course.classCode} - {course.name}
         </span>{' '}
         will be permanently removed and hidden from active and ended course lists.
         Existing historical records are kept for audit logs, and this course can no

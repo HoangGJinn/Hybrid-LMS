@@ -115,7 +115,7 @@ export const getTargetLink = (item: AuditLogItem): string | null => {
 };
 
 export const formatChangeValue = (value: unknown): string => {
-  if (value === null || value === undefined || value === '') return '—';
+  if (value === null || value === undefined || value === '') return '-';
   if (typeof value === 'boolean') return value ? 'true' : 'false';
   if (Array.isArray(value)) return value.join(', ');
   if (typeof value === 'object') return JSON.stringify(value);

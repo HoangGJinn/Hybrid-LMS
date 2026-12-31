@@ -8,7 +8,7 @@ import type { GeminiCallEvent, GeminiStatsDay, GeminiStatsResponse } from './gem
 
 const n = (v: unknown) => Number(v ?? 0) || 0;
 
-/** Lưu số liệu token/lưu lượng vào Postgres (bảng gemini_call_logs). Lỗi ghi metric không làm hỏng lệnh gọi. */
+/** Persists Gemini token and latency metrics to Postgres; ignores write failures. */
 @Injectable()
 export class GeminiMetricsStore {
   private readonly logger = new Logger(GeminiMetricsStore.name);
@@ -40,7 +40,6 @@ export class GeminiMetricsStore {
         error: 'invalid_json_or_schema',
       });
     } catch {
-      /* bỏ qua */
     }
   }
 
@@ -53,8 +52,7 @@ export class GeminiMetricsStore {
   }
 
   /**
-   * Số request tính vào hạn mức ngày (RPD) của một model: chỉ call Google đã xử lý (2xx/4xx, trừ 429).
-   * 5xx (503 quá tải) và timeout/lỗi mạng KHÔNG tính. sinceMs > 0 = chỉ đếm từ lúc đổi API key.
+   * Counts requests towards daily RPD (processed 2xx/4xx excluding 429, 5xx, and timeouts).
    */
   async countQuotaUsed(model: string, sinceMs = 0): Promise<number> {
     try {

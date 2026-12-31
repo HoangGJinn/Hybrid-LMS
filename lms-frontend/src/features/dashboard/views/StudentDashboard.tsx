@@ -46,7 +46,7 @@ const WORK_DOT: Record<StudentWorkItemStatus, string> = {
 
 const formatClock = (isoOrMs: string | number): string => {
   const d = typeof isoOrMs === 'number' ? new Date(isoOrMs) : new Date(isoOrMs);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return '-';
   return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 };
 
@@ -175,7 +175,7 @@ const StudentDashboard = () => {
                         to="/student/assignments"
                         className="text-xs font-medium text-brand no-underline hover:underline"
                       >
-                        All assignments →
+                        All assignments
                       </Link>
                     </div>
                     <div className="flex flex-wrap items-baseline gap-3">
@@ -258,7 +258,7 @@ const StudentDashboard = () => {
                         <span className="text-lg font-semibold tabular-nums">
                           {academic.averageScore !== null
                             ? academic.averageScore.toFixed(1)
-                            : '—'}
+                            : '-'}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           / 10

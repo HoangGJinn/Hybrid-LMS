@@ -1,4 +1,4 @@
-/** Gom phần tử theo khoá, giữ nguyên thứ tự gặp (thay cho Map.groupBy chưa có trong lib của dự án). */
+/** Groups items by key while preserving insertion order. */
 export const groupBy = <T, K>(items: readonly T[], key: (item: T) => K): Map<K, T[]> => {
   const groups = new Map<K, T[]>();
   for (const item of items) {

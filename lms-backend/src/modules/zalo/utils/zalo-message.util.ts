@@ -4,7 +4,6 @@ const DIVIDER = '━━━━━━━━━━━━━━━';
 export interface ZaloMessageField {
   readonly icon: string;
   readonly label: string;
-  /** Rỗng hoặc null thì dòng này bị bỏ qua. Giá trị nhiều dòng sẽ xuống dòng sau nhãn. */
   readonly value: string | null | undefined;
 }
 
@@ -14,7 +13,6 @@ export interface ZaloMessageOptions {
   readonly footer?: string;
 }
 
-/** Ghép tin theo một khuôn chung: tiêu đề, các dòng thông tin, phần chân. */
 export const composeZaloMessage = ({ header, fields, footer }: ZaloMessageOptions): string => {
   const lines = [header, DIVIDER];
   for (const { icon, label, value } of fields) {
@@ -26,7 +24,6 @@ export const composeZaloMessage = ({ header, fields, footer }: ZaloMessageOption
   return lines.join('\n');
 };
 
-/** Định dạng `HH:mm dd/MM/yyyy` theo giờ Việt Nam. */
 export const formatVnDateTime = (date: Date): string => {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: TIME_ZONE,
@@ -41,7 +38,6 @@ export const formatVnDateTime = (date: Date): string => {
   return `${get('hour')}:${get('minute')} ${get('day')}/${get('month')}/${get('year')}`;
 };
 
-/** Khoảng thời gian dễ đọc: "45 phút", "3 giờ", "2 ngày 3 giờ". */
 export const formatDuration = (ms: number): string => {
   const totalMinutes = Math.max(1, Math.round(ms / 60_000));
   const days = Math.floor(totalMinutes / 1440);
@@ -62,7 +58,6 @@ const stripTrailingSlashes = (value: string): string => {
   return value.slice(0, end);
 };
 
-/** Ghép địa chỉ frontend (biến FRONTEND_URL) với đường dẫn; trả null nếu chưa cấu hình. */
 export const buildFrontendLink = (path: string): string | null => {
   const raw = process.env.FRONTEND_URL;
   const base = raw ? stripTrailingSlashes(raw) : undefined;

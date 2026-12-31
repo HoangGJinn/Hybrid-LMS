@@ -172,7 +172,7 @@ export const LecturerQuestionsViewer = ({
               <span className="font-semibold">
                 Page {safePage + 1} of {totalPages}{' '}
                 <span className="font-normal text-muted-foreground">
-                  (Questions {pageStart + 1}–{pageEnd} of {filtered.length})
+                  (Questions {pageStart + 1}-{pageEnd} of {filtered.length})
                 </span>
               </span>
             ) : (

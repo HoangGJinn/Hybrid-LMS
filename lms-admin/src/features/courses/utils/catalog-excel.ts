@@ -128,7 +128,7 @@ const buildTemplate = async <Field extends string>(
   return new Blob([await workbook.xlsx.writeBuffer()], { type: XLSX_MIME });
 };
 
-// ---- Subjects ------------------------------------------------------------------------------
+// Subjects
 
 type SubjectField = Exclude<keyof SubjectImportRowPayload, 'line'>;
 
@@ -169,7 +169,7 @@ export const parseSubjectWorkbook = (content: ArrayBuffer) =>
   parseWorkbook(SUBJECT_SPEC, content);
 export const buildSubjectTemplate = () => buildTemplate(SUBJECT_SPEC);
 
-// ---- Semesters -----------------------------------------------------------------------------
+// Semesters
 
 type SemesterField = Exclude<keyof SemesterImportRowPayload, 'line'>;
 

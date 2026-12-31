@@ -7,19 +7,17 @@ import { GenerateRoadmapDto, UpdateRoadmapItemStatusDto } from '../dto/roadmap.d
 import { RoadmapService } from '../services/roadmap.service.js';
 import type { SubjectRoadmapView } from '../types/roadmap-views.type.js';
 
-/** Lộ trình học cá nhân hoá theo từng môn, do LLM sinh từ mastery của sinh viên ở từng topic. */
+/** Per-subject personalized study roadmaps generated from topic mastery. */
 @Controller('roadmaps')
 export class RoadmapController {
   constructor(private readonly roadmaps: RoadmapService) {}
 
-  /** Mỗi môn đang học: mastery từng topic và lộ trình mới nhất (null khi chưa sinh). */
   @Get('me')
   @Auth(Role.STUDENT)
   listMine(@CurrentUser() user: AuthenticatedUser): Promise<SubjectRoadmapView[]> {
     return this.roadmaps.listMine(user.id);
   }
 
-  /** Sinh phiên bản lộ trình mới của một môn từ mastery hiện tại (có thể mất vài chục giây). */
   @Post('me/subjects/:subjectId/generate')
   @Auth(Role.STUDENT)
   generate(
