@@ -48,77 +48,122 @@ Hybrid LMS is a full-stack Learning Management System combining online course de
 * **Testing & Quality:** Vitest, Supertest, Testing Library, Playwright, Grafana k6, ESLint, Oxlint, SonarQube.
 * **CI/CD & Infrastructure:** GitHub Actions (6-stage CI/CD pipeline and manual rollback workflow), Trivy, Gitleaks, Docker, Nginx, AWS (EC2, S3, CloudFront, CloudWatch Logs/Alarms, SNS), Cloudflare DNS/WAF, UptimeRobot.
 
+## Application Preview
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/02-student-dashboard.png" alt="Hybrid LMS Application Preview" width="900" />
+</p>
+
+<p align="center">
+  <i>Hybrid LMS Student Dashboard - course progress, deadlines, academic averages, and BKT knowledge mastery overview.</i>
+</p>
+
+---
+
 ## Screenshots
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/02-student-dashboard.png" alt="Student Dashboard" width="900" />
+  <img src="https://img.shields.io/badge/Full%20Gallery-22%20Screens-0b5ed7?style=for-the-badge" alt="22 Screens" />
+  <img src="https://img.shields.io/badge/Student%20Portal-9%20Screens-2563eb?style=for-the-badge" alt="Student Portal" />
+  <img src="https://img.shields.io/badge/Lecturer%20Portal-7%20Screens-0f766e?style=for-the-badge" alt="Lecturer Portal" />
+  <img src="https://img.shields.io/badge/Admin%20Portal-6%20Screens-334155?style=for-the-badge" alt="Admin Portal" />
 </p>
 
 <details>
-<summary><b>View all portal screenshots</b></summary>
-
-<br />
-
-### Learning Portal Login
+<summary><b>Click to explore all 22 portal screenshots</b></summary>
+<h3>Student Portal (9 Screens)</h3>
+<h4>1. Learning Portal Login</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/01-learning-portal-login.png" alt="Learning Portal Login" width="900" />
 </p>
-
-### Student Courses & Course Workspace
+<h4>2. Student Dashboard</h4>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/02-student-dashboard.png" alt="Student Dashboard" width="900" />
+</p>
+<h4>3. My Courses</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/03-student-my-courses.png" alt="Student My Courses" width="900" />
 </p>
+<h4>4. Course Content &amp; Learning Materials</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/04-student-course-detail.png" alt="Student Course Detail" width="900" />
 </p>
-
-### Online Exam Room
+<h4>5. Student Exams List</h4>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/05-student-exams.png" alt="Student Exams List" width="900" />
+</p>
+<h4>6. Online Exam Room</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/06-student-exam-room.png" alt="Online Exam Room" width="900" />
 </p>
-
-### Knowledge Mastery Radar & AI Learning Roadmap
+<h4>7. Knowledge Mastery Radar (BKT)</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/07-student-mastery-radar.png" alt="Knowledge Mastery Radar" width="900" />
 </p>
+<h4>8. AI Learning Roadmap</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/08-student-learning-roadmap.png" alt="AI Learning Roadmap" width="900" />
 </p>
-
-### Lecturer Dashboard & Course Content Editor
+<h4>9. Deadline Calendar</h4>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/09-student-calendar.png" alt="Student Calendar" width="900" />
+</p>
+<hr />
+<h3>Lecturer Portal (7 Screens)</h3>
+<h4>10. Lecturer Dashboard</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/10-lecturer-dashboard.png" alt="Lecturer Dashboard" width="900" />
 </p>
+<h4>11. My Classes</h4>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/11-lecturer-my-classes.png" alt="Lecturer My Classes" width="900" />
+</p>
+<h4>12. Course Content Editor</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/12-lecturer-course-editor.png" alt="Lecturer Course Content Editor" width="900" />
 </p>
-
-### Lecturer Grading Desk & Class Gradebook
-<p align="center">
-  <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/14-lecturer-grading-desk.png" alt="Lecturer Grading Desk" width="900" />
-</p>
+<h4>13. Class Gradebook &amp; Excel Export</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/13-lecturer-gradebook.png" alt="Class Gradebook" width="900" />
 </p>
-
-### AI Assessment Generator
+<h4>14. Grading Desk &amp; SpeedGrader</h4>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/14-lecturer-grading-desk.png" alt="Lecturer Grading Desk" width="900" />
+</p>
+<h4>15. AI Assessment Generator (Gemini + PDF)</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/15-lecturer-ai-generator.png" alt="AI Assessment Generator" width="900" />
 </p>
-
-### Admin Dashboard
+<h4>16. Class Mastery Analytics</h4>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/16-lecturer-analytics.png" alt="Lecturer Analytics" width="900" />
+</p>
+<hr />
+<h3>Admin Portal (6 Screens)</h3>
+<h4>17. Admin Portal Login</h4>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/17-admin-login.png" alt="Admin Portal Login" width="900" />
+</p>
+<h4>18. Admin Dashboard</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/18-admin-dashboard.png" alt="Admin Dashboard" width="900" />
 </p>
-
-### Audit Log & System Monitoring
+<h4>19. Academic &amp; Course Management</h4>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/19-admin-courses.png" alt="Admin Course Management" width="900" />
+</p>
+<h4>20. Append-Only Audit Log</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/20-admin-audit-log.png" alt="Admin Audit Log" width="900" />
 </p>
+<h4>21. System Monitoring (Resources, Traffic &amp; 5xx Errors)</h4>
 <p align="center">
   <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/21-admin-monitoring.png" alt="System Monitoring" width="900" />
 </p>
-
+<h4>22. Gemini AI Operations &amp; Quota</h4>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/HoangGJinn/Project_Image/main/Hybrid_LMS/22-admin-gemini-ops.png" alt="Gemini AI Operations" width="900" />
+</p>
 </details>
 
 ## Monorepo Structure
