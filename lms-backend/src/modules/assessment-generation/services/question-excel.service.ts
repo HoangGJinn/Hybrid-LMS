@@ -17,7 +17,7 @@ import {
 } from '../utils/question-excel.util.js';
 
 export const MAX_EXCEL_BYTES = 2 * 1024 * 1024;
-/** Đoạn nguồn chung của câu import: gắn câu vào tài liệu mà không có số trang. */
+/** Shared synthetic segment attaching imported questions to a document without page numbers. */
 const IMPORT_SEGMENT_HEADING = 'Câu hỏi import từ Excel';
 
 export interface UploadedExcel {
@@ -35,7 +35,6 @@ export interface ImportResult {
 
 const normalize = (text: string): string => text.trim().replace(/\s+/g, ' ').toLowerCase();
 
-/** Import/export ngân hàng câu hỏi bằng Excel, theo từng tài liệu (và topic của tài liệu đó). */
 @Injectable()
 export class QuestionExcelService {
   constructor(
@@ -47,7 +46,7 @@ export class QuestionExcelService {
     return { fileName: 'Mau-import-cau-hoi.xlsx', buffer: await buildQuestionTemplate() };
   }
 
-  /** Các câu đã duyệt của tài liệu, cùng cột với file import nên export xong có thể import lại. */
+  /** Exports approved questions using the same columns accepted by import. */
   async export(classId: string, documentId: string, user: AuthenticatedUser): Promise<ExportedFile> {
     const target = await this.documents.getQuestionTarget(classId, documentId, user);
     const rows = await this.questions
@@ -63,7 +62,7 @@ export class QuestionExcelService {
     return { fileName: `Cau-hoi-${safeFileName(target.title)}.xlsx`, buffer: await buildQuestionWorkbook(rows) };
   }
 
-  /** Câu hợp lệ vào thẳng ngân hàng (APPROVED, gắn với tài liệu); dòng lỗi và câu trùng được báo lại, không chặn các dòng còn lại. */
+  /** Valid rows are saved directly as APPROVED; invalid or duplicate rows are reported without aborting the batch. */
   async import(
     file: UploadedExcel | undefined,
     classId: string,

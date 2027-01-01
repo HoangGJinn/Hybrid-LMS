@@ -35,7 +35,7 @@ import { QuestionGenerationService } from '../services/question-generation.servi
 import { QuestionReviewService } from '../services/question-review.service.js';
 import { GenerationJobView, QuestionDraftView } from '../types/generation-views.type.js';
 
-/** Sinh câu hỏi từ PDF bằng Gemini, rồi giảng viên duyệt trước khi vào ngân hàng câu hỏi. */
+/** Generates draft questions from lecture PDFs via Gemini for lecturer review. */
 @Controller('assessment-generation')
 export class QuestionGenerationController {
   constructor(
@@ -75,7 +75,6 @@ export class QuestionGenerationController {
     return this.review.list(query, user);
   }
 
-  /** Chủ đề (KC) có câu đã duyệt trong ngân hàng, để lọc ngân hàng câu hỏi. */
   @Get('questions/topics')
   @Auth(Role.LECTURER, Role.ADMIN)
   listBankTopics(
@@ -85,7 +84,6 @@ export class QuestionGenerationController {
     return this.review.listBankTopics(user, query.classId);
   }
 
-  /** Tài liệu của lớp kèm số câu đã duyệt, để lọc/hiển thị ngân hàng theo tài liệu. */
   @Get('questions/documents')
   @Auth(Role.LECTURER, Role.ADMIN)
   listBankDocuments(
@@ -95,14 +93,13 @@ export class QuestionGenerationController {
     return this.review.listBankDocuments(query.classId, user);
   }
 
-  /** File Excel mẫu để import câu hỏi. */
   @Get('questions/template')
   @Auth(Role.LECTURER, Role.ADMIN)
   async downloadTemplate(@Res() response: Response): Promise<void> {
     sendXlsx(response, await this.excel.template());
   }
 
-  /** Câu đã duyệt của một tài liệu, xuất ra Excel (ghi thẳng vào response để không bị bọc JSON). */
+  /** Exports approved document questions as Excel directly to the HTTP response. */
   @Get('questions/export')
   @Auth(Role.LECTURER, Role.ADMIN)
   async exportQuestions(
@@ -113,7 +110,7 @@ export class QuestionGenerationController {
     sendXlsx(response, await this.excel.export(query.classId, query.documentId, user));
   }
 
-  /** Import câu hỏi từ Excel vào tài liệu; câu hợp lệ vào ngân hàng ngay, dòng lỗi được báo lại. */
+  /** Imports questions from Excel into a document; valid rows go live immediately. */
   @Post('questions/import')
   @Auth(Role.LECTURER, Role.ADMIN)
   @HttpCode(HttpStatus.OK)
@@ -126,7 +123,6 @@ export class QuestionGenerationController {
     return this.excel.import(file, body.classId, body.documentId, user);
   }
 
-  /** Duyệt (approve) hoặc loại (reject) một hay nhiều câu nháp. */
   @Post('questions/review')
   @Auth(Role.LECTURER, Role.ADMIN)
   @HttpCode(HttpStatus.OK)

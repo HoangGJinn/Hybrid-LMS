@@ -28,7 +28,7 @@ const resolveSafeMessage = (
   return Array.isArray(message) ? message.join('; ') : message;
 };
 
-/** Global HTTP exception filter — catches all errors and returns a consistent JSON response. */
+/** Global HTTP exception filter - catches all errors and returns a consistent JSON response. */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -110,7 +110,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     exception: unknown,
   ): void {
     const logMessage = Array.isArray(message) ? message.join('; ') : message;
-    const logLine = `[${method}] ${url} → ${status}: ${logMessage}`;
+    const logLine = `[${method}] ${url} -> ${status}: ${logMessage}`;
 
     if (exception instanceof HttpException) {
       this.logger.warn(logLine);

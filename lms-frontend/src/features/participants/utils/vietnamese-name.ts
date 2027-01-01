@@ -12,7 +12,7 @@ export const splitName = (fullName: string): { family: string; given: string } =
   return { family, given: given.join(' ') };
 };
 
-/** First letter of a word on the A–Z/Vietnamese alphabet, ignoring tone marks ("Ấn" → "Â", "Ánh" → "A"). */
+/** First letter of a word on the A-Z/Vietnamese alphabet, ignoring tone marks ("Ấn" -> "Â", "Ánh" -> "A"). */
 export const getInitial = (word: string): string => {
   const decomposed = word.trim().normalize('NFD');
   if (decomposed === '') return '';

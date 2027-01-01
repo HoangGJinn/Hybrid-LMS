@@ -2,7 +2,7 @@ import type { LearningRoadmap } from '../entities/learning-roadmap.entity.js';
 import type { RoadmapItem } from '../entities/roadmap-item.entity.js';
 import type { LearningRoadmapView, RoadmapItemView } from '../types/roadmap-views.type.js';
 
-/** Mastery thay đổi từ ngần này trở lên (hoặc có topic mới được làm) thì lộ trình cũ coi như đã lỗi thời. */
+/** Mastery delta threshold that marks an existing roadmap stale. */
 export const REFRESH_DELTA = 0.1;
 
 export function hasMasteryShifted(
@@ -17,7 +17,7 @@ export function hasMasteryShifted(
   return false;
 }
 
-/** Cột `date` được TypeORM trả về dạng chuỗi YYYY-MM-DD, nhưng kiểu khai báo là Date. */
+/** TypeORM returns `date` columns as YYYY-MM-DD strings at runtime. */
 export function dateOnly(value: Date | string | null): string | null {
   if (value === null) return null;
   if (typeof value === 'string') return value.slice(0, 10);

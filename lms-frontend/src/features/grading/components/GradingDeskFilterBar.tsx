@@ -155,7 +155,7 @@ export const GradingDeskFilterBar = ({
           <option value="all">All classes</option>
           {classes.map((cls) => (
             <option key={cls.id} value={cls.id}>
-              {cls.classCode ? `${cls.classCode} — ${cls.name}` : cls.name}
+              {cls.classCode ? `${cls.classCode} - ${cls.name}` : cls.name}
             </option>
           ))}
         </select>

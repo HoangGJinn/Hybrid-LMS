@@ -16,11 +16,8 @@ export const GEMINI_QUEUE = 'gemini-calls';
 export interface GeminiJobData {
   kind: GeminiKind;
   prompt: string;
-  /** true = nội dung tổng hợp/giả lập, được phép gửi lên bậc miễn phí. */
   synthetic: boolean;
-  /** File đã upload lên Files API (chỉ là tham chiếu nhỏ, an toàn để đi qua Redis). */
   file?: GeminiFileRef;
-  /** Số lần job đã được đưa về hàng đợi vì Gemini quá tải (503). */
   overloads?: number;
 }
 
@@ -31,7 +28,7 @@ export interface GeminiResultMap {
   feedback: GeneratedFeedback;
 }
 
-/** Cổng duy nhất để các giai đoạn khác gọi Gemini: đưa vào BullMQ, chờ kết quả. */
+/** Enqueues Gemini calls via BullMQ and awaits the validated response. */
 @Injectable()
 export class GeminiQueueService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(GeminiQueueService.name);
@@ -48,8 +45,7 @@ export class GeminiQueueService implements OnModuleInit, OnModuleDestroy {
     this.queue = new Queue<GeminiJobData>(GEMINI_QUEUE, {
       connection,
       defaultJobOptions: {
-        // GeminiService đã retry lỗi tạm thời, 503 và 429 được worker đưa về hàng đợi (không tốn attempts).
-        // attempts > 1 sẽ nhân số request lên (từng gây 4 × 2 = 8 call cho 1 job), nên chỉ để 1.
+        // Keep BullMQ attempts at 1; GeminiService and the worker handle retries/requeues.
         attempts: 1,
         removeOnComplete: { age: 3600, count: 500 },
         removeOnFail: { age: 24 * 3600, count: 500 },
@@ -75,13 +71,13 @@ export class GeminiQueueService implements OnModuleInit, OnModuleDestroy {
       throw new GeminiDataPolicyError();
     }
     if (!GEMINI_TASKS[kind]) throw new Error(`Kind không hợp lệ: ${kind}`);
-    // Hết hạn mức ngày => báo ngay kèm giờ reset thay vì để job nằm chờ.
+    // Fail fast when daily quota is exhausted instead of queueing.
     await this.quota.assertAnyAvailable();
     const job = await this.queue.add(kind, { kind, prompt, synthetic, file: opts.file });
     try {
       return (await job.waitUntilFinished(this.events, this.cfg.jobWaitMs)) as GeminiResultMap[K];
     } catch (err) {
-      // Hết thời gian chờ mà job chưa chạy: gỡ khỏi hàng đợi để không thành job mồ côi tốn quota sau này.
+      // Remove timed-out waiting jobs so they do not burn quota later.
       const state = await job.getState().catch(() => 'unknown');
       if (state === 'waiting' || state === 'delayed' || state === 'prioritized') {
         await job.remove().catch(() => undefined);

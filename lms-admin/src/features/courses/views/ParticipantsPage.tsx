@@ -188,7 +188,7 @@ const ParticipantsContent = ({ course }: { course: ClassView }) => {
     <>
       <PageHeader
         title="Manage Participants"
-        subtitle={`${course.classCode} — ${course.name}`}
+        subtitle={`${course.classCode} - ${course.name}`}
         actions={
           <div className="flex flex-wrap gap-2">
             <Link

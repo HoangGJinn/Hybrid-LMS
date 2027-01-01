@@ -27,7 +27,7 @@ describe('AuditLogService', () => {
     result: AuditResult.SUCCESS,
     entityType: AuditEntityType.USER,
     entityId: 'usr-1',
-    entityLabel: 'SV26000001 — Student',
+    entityLabel: 'SV26000001 - Student',
     parentType: null,
     parentId: null,
     summary: 'Permanently removed student',

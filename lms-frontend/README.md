@@ -1,4 +1,4 @@
-# 💻 Hybrid LMS — Learning Portal (`lms-frontend`)
+# Hybrid LMS - Learning Portal (`lms-frontend`)
 
 Student and Lecturer web application (SPA) for **Hybrid LMS**, built with **React 19**, **Vite 8**, **TypeScript**, and a **Feature-Driven Architecture**.
 
@@ -9,7 +9,7 @@ For full project setup, architecture overview, and production links, see the [ro
 * Serves both **Student** and **Lecturer** workflows on port `3000` (production: `https://adalms.tech`).
 * Uses `src/core/` for shared infrastructure (Axios client, TanStack Query client, global Zustand stores, layouts, env config), `src/shared/` for domain-free UI components and helpers, and `src/features/` for **17 domain features**:
   `ai-generate`, `analytics`, `assignments`, `auth`, `calendar`, `courses`, `dashboard`, `documents`, `exams`, `grading`, `mastery`, `notifications`, `participants`, `quizzes`, `roadmap`, `theme`, `zalo`.
-* Strictly separates server state (**TanStack Query v5**) from client state (**Zustand v5**). Detailed coding rules live in [docs/coding-standards.md](../docs/coding-standards.md).
+* Separates server state (**TanStack Query v5**) from client state (**Zustand v5**).
 
 ## Key Libraries
 

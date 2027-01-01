@@ -10,7 +10,7 @@ export const DEFAULT_IMPORT_DIFFICULTY = 3;
 const SHEET_NAME = 'Questions';
 const LETTERS = ['A', 'B', 'C', 'D'] as const;
 
-/** Cột của file Excel; file export có đúng các cột này nên có thể import lại. */
+/** Shared Excel column layout for both export and import. */
 export const QUESTION_COLUMNS = [
   { key: 'type', header: 'Type', width: 16 },
   { key: 'stem', header: 'Question', width: 60 },
@@ -52,7 +52,6 @@ export interface ImportRow {
 export interface ParsedImport {
   readonly rows: ImportRow[];
   readonly errors: { row: number; reason: string }[];
-  /** Số dòng có dữ liệu (không tính dòng tiêu đề và dòng trống). */
   readonly total: number;
 }
 
@@ -89,7 +88,6 @@ export const buildQuestionWorkbook = async (questions: readonly ExportableQuesti
   return toBuffer(workbook);
 };
 
-/** File mẫu: dòng tiêu đề và hai câu ví dụ (trắc nghiệm, điền khuyết code). */
 export const buildQuestionTemplate = async (): Promise<Buffer> => {
   const samples: ExportableQuestion[] = [
     {
@@ -150,7 +148,6 @@ const parseType = (raw: string): QuestionType | null => {
   return null;
 };
 
-/** Ánh xạ tiêu đề cột (không phân biệt hoa thường) sang số cột; trả lỗi nếu thiếu cột bắt buộc. */
 const mapHeaders = (sheet: ExcelJS.Worksheet): { ok: true; index: Record<ColumnKey, number> } | { ok: false; reason: string } => {
   const found = new Map<string, number>();
   sheet.getRow(1).eachCell((cell, col) => found.set(cellText(cell.value).toLowerCase(), col));

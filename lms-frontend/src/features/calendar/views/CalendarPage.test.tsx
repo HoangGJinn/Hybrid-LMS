@@ -77,7 +77,7 @@ describe('CalendarPage', () => {
     expect(dayCards[0]).toHaveAttribute('href', '/student/courses/c1/exams/e1');
     expect(screen.getAllByText('Submitted').length).toBeGreaterThan(0);
     expect(
-      screen.getAllByText(/8:00 AM – 9:30 AM \(90 min\)/).length,
+      screen.getAllByText(/8:00 AM - 9:30 AM \(90 min\)/).length,
     ).toBeGreaterThan(0);
     expect(screen.getAllByText(/Due 11:59 PM/).length).toBeGreaterThan(0);
   });

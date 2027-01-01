@@ -17,7 +17,7 @@ export const ClassSelect = ({
   >
     {classes.map((c) => (
       <option key={c.id} value={c.id}>
-        {c.classCode} — {c.name}
+        {c.classCode} - {c.name}
       </option>
     ))}
   </select>

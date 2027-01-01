@@ -1,4 +1,4 @@
-# 🛡️ Hybrid LMS — Admin Portal (`lms-admin`)
+# Hybrid LMS - Admin Portal (`lms-admin`)
 
 Dedicated administration web application (SPA) for **Hybrid LMS**, built with **React 19**, **Vite 8**, and **TypeScript** exclusively for the `ADMIN` role.
 

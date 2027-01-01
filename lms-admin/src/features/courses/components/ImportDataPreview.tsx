@@ -88,7 +88,7 @@ const classProblems = (rows: ClassImportRowResult[]) =>
       : [
           {
             line: row.line,
-            label: row.classCode ?? "—",
+            label: row.classCode ?? "-",
             sublabel: row.name,
             status: row.status,
             message: row.message,
@@ -103,7 +103,7 @@ const studentProblems = (rows: EnrollmentImportRowResult[]) =>
       : [
           {
             line: row.line,
-            label: row.studentCode ?? "—",
+            label: row.studentCode ?? "-",
             sublabel:
               [row.fullName, row.classCode].filter(Boolean).join(" · ") || null,
             status: row.status,

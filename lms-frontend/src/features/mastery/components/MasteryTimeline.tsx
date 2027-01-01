@@ -85,7 +85,7 @@ export const MasteryTimeline = ({
             stroke="hsl(var(--card))"
             strokeWidth={2}
           >
-            <title>{`Answer ${i + 1}: ${e.isCorrect ? 'correct' : 'wrong'}, ${toPercent(e.pBefore)}% → ${toPercent(e.pAfter)}%`}</title>
+            <title>{`Answer ${i + 1}: ${e.isCorrect ? 'correct' : 'wrong'}, ${toPercent(e.pBefore)}% -> ${toPercent(e.pAfter)}%`}</title>
           </circle>
           {(i % labelEvery === 0 || i === entries.length - 1) && (
             <text x={x(i + 1)} y={H - 12} textAnchor="middle" fontSize={11} fill="hsl(var(--muted-foreground))">

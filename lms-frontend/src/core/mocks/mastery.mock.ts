@@ -21,7 +21,7 @@ const bkt = (p: number, correct: boolean): number => {
 };
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
-/** Answer sequence → one history entry per answer, oldest first. */
+/** Answer sequence -> one history entry per answer, oldest first. */
 const buildHistory = (kcId: string, results: boolean[]): KcHistoryEntry[] => {
   let p = P_INIT;
   const DAY = 86_400_000;

@@ -7,8 +7,7 @@ import {
 import { GenerationJobStatus } from '../enums/generation-job-status.enum.js';
 
 /**
- * Dùng chung cho mọi job nền gọi Gemini. `method` đóng vai trò loại job,
- * ví dụ: 'process_document' | 'generate_quiz' | 'feedback' | 'roadmap'.
+ * Shared entity for background Gemini jobs (`method` identifies the job type).
  */
 @Entity('generation_jobs')
 export class GenerationJob {
@@ -24,7 +23,6 @@ export class GenerationJob {
   @Column({ name: 'method_config', type: 'jsonb', nullable: true })
   methodConfig: Record<string, any> | null;
 
-  /** Đầu vào của job, ví dụ { documentId } hoặc { kcId }. */
   @Column({ type: 'jsonb', nullable: true })
   payload: Record<string, any> | null;
 

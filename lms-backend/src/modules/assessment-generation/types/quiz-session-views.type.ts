@@ -11,8 +11,7 @@ export interface QuizSessionOptionView {
 }
 
 /**
- * Một câu của phiên. Các trường `correctOptionId`, `selectedOptionId`, `isCorrect`, `explanation` chỉ có sau khi câu
- * đó được trả lời (hoặc bài đã kết thúc), để sinh viên không thấy được đáp án của câu chưa làm qua API.
+ * Answer key and explanation fields are omitted until the item is answered or the session finishes.
  */
 export interface QuizSessionQuestionView {
   readonly id: string;
@@ -35,7 +34,6 @@ export class QuizSessionView {
     readonly type: QuizInstanceType,
     readonly status: QuizInstanceStatus,
     readonly numQuestions: number,
-    /** Số câu đã trả lời (kể cả khi chưa nộp). */
     readonly answeredCount: number,
     readonly correctCount: number,
     readonly score: number | null,
@@ -45,8 +43,7 @@ export class QuizSessionView {
   ) {}
 
   /**
-   * `quiz` cần nạp sẵn knowledgeComponent; `items` cần nạp question.options; `answers` là các câu đã trả lời.
-   * Đáp án và giải thích của một câu chỉ lộ khi câu đó đã được trả lời hoặc bài đã kết thúc.
+   * Requires preloaded quiz.knowledgeComponent and items[].question.options.
    */
   static from(
     quiz: QuizInstance,
@@ -74,7 +71,6 @@ export class QuizSessionView {
     );
   }
 
-  /** `item.question` phải đã nạp cùng đáp án. */
   static questionFrom(
     item: QuizInstanceQuestion,
     answer: QuizInstanceAnswer | undefined,
@@ -112,7 +108,6 @@ export interface QuizSessionSummaryView {
   readonly endedAt: Date | null;
 }
 
-/** Thông tin cho khung "Ôn tập" ở trang tài liệu: có mở được không và các lần làm gần đây. */
 export interface PracticeInfoView {
   readonly availableQuestions: number;
   readonly minQuestions: number;

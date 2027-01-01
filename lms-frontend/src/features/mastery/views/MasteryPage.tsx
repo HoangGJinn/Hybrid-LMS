@@ -109,7 +109,7 @@ const MasteryContent = ({ allKcs }: { allKcs: KcMastery[] }) => {
         />
         <StatCard
           label="Focus next on"
-          value={<span className="line-clamp-1 text-lg">{summary.weakest?.kcName ?? '—'}</span>}
+          value={<span className="line-clamp-1 text-lg">{summary.weakest?.kcName ?? '-'}</span>}
           hint={summary.weakest ? `${toPercent(summary.weakest.pMastery)}% mastery, your lowest topic` : undefined}
         />
       </div>

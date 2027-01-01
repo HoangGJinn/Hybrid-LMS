@@ -20,7 +20,7 @@ import { countBlanks, findOptionProblem } from '../utils/question-draft.util.js'
 
 const DEFAULT_PAGE_SIZE = 50;
 
-/** Giảng viên xem, sửa và duyệt câu hỏi nháp; chỉ câu APPROVED mới thuộc ngân hàng câu hỏi (và vẫn sửa được). */
+/** Review, edit, and approve/reject generated draft questions. */
 @Injectable()
 export class QuestionReviewService {
   constructor(
@@ -34,7 +34,7 @@ export class QuestionReviewService {
   ): Promise<{ items: QuestionDraftView[]; total: number }> {
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const status = query.status ?? QuestionStatus.DRAFT;
-    // Ngân hàng câu hỏi: câu mới duyệt/tạo hiện lên đầu; hàng chờ duyệt giữ thứ tự sinh.
+    // Question bank shows newest first; review queue preserves generation order.
     const direction = status === QuestionStatus.APPROVED ? 'DESC' : 'ASC';
     const qb = this.questions
       .createQueryBuilder('q')
@@ -44,7 +44,7 @@ export class QuestionReviewService {
     if (query.jobId) qb.andWhere('q.generationJobId = :jobId', { jobId: query.jobId });
     const scoped = await this.applyClassScope(qb, query, user);
     if (!scoped) return { items: [], total: 0 };
-    // Lấy trang id trước (không join đáp án) rồi mới nạp quan hệ, để skip/take không cắt nhầm hàng.
+    // Paginate IDs before joining options so skip/take counts questions accurately.
     const [page, total] = await qb
       .orderBy('q.createdAt', direction)
       .addOrderBy('q.id', direction)
@@ -66,8 +66,8 @@ export class QuestionReviewService {
   }
 
   /**
-   * Giới hạn truy vấn theo lớp/tài liệu. Giảng viên quản lý lớp thấy mọi câu của lớp (không chỉ câu mình tạo);
-   * không có classId thì giảng viên chỉ thấy câu mình tạo. Trả false khi chắc chắn không có câu nào.
+   * Scopes queries by class/document. Class lecturers see all class questions;
+   * without classId, only own questions are returned. Returns false if guaranteed empty.
    */
   private async applyClassScope(
     qb: SelectQueryBuilder<Question>,
@@ -87,7 +87,7 @@ export class QuestionReviewService {
     }
     if (docs.length === 0) return false;
     const kcIds = [...new Set(docs.map((d) => d.kcId).filter((id): id is string => !!id))];
-    // Câu có đoạn nguồn thuộc tài liệu của lớp; câu cũ không có đoạn nguồn thì theo topic của tài liệu.
+    // Match via source segment document or fallback to KC for legacy rows.
     qb.andWhere(
       new Brackets((w) => {
         w.where('segment.documentId IN (:...docIds)', { docIds: docs.map((d) => d.id) });
@@ -99,7 +99,6 @@ export class QuestionReviewService {
     return true;
   }
 
-  /** Các chủ đề (KC) đang có câu đã duyệt trong ngân hàng, kèm số câu, để lọc ngân hàng theo chủ đề. */
   async listBankTopics(
     user: AuthenticatedUser,
     classId?: string,
@@ -120,7 +119,6 @@ export class QuestionReviewService {
     return rows.map((r) => ({ kcId: r.kcId, name: r.name, count: Number(r.count) }));
   }
 
-  /** Tài liệu của lớp kèm số câu đã duyệt (kể cả tài liệu chưa có câu nào, count = 0). */
   async listBankDocuments(
     classId: string,
     user: AuthenticatedUser,
@@ -146,7 +144,7 @@ export class QuestionReviewService {
     return this.questions.manager.transaction(async (manager) => {
       const question = await manager.findOne(Question, { where: { id }, relations: { options: true, sourceSegment: true } });
       if (!question || !this.canReview(question, user)) throw new NotFoundException('Question not found');
-      // Câu nháp và câu đã duyệt (ngân hàng câu hỏi) đều sửa được; câu đã loại thì không.
+      // Both DRAFT and APPROVED questions can be edited; REJECTED cannot.
       if (question.status === QuestionStatus.REJECTED) {
         throw new ConflictException('Không sửa được câu hỏi đã bị loại');
       }
@@ -189,7 +187,7 @@ export class QuestionReviewService {
     });
   }
 
-  /** Duyệt hoặc loại hàng loạt; hoặc tất cả cùng đổi trạng thái, hoặc không câu nào đổi. */
+  /** Atomically approves or rejects a batch of draft questions. */
   async review(dto: ReviewQuestionsDto, user: AuthenticatedUser): Promise<{ updated: number }> {
     return this.questions.manager.transaction(async (manager) => {
       const found = await manager.find(Question, { where: { id: In(dto.ids) }, relations: { options: true } });
@@ -213,7 +211,7 @@ export class QuestionReviewService {
     return user.role === Role.ADMIN || question.createdBy === user.id;
   }
 
-  /** Câu vào ngân hàng phải toàn vẹn: 4 đáp án (1 đúng) và, với điền khuyết, đúng 1 chỗ trống. */
+  /** Bank questions require 4 options (1 correct) and a single blank for code-fill. */
   private assertApprovable(question: Question): void {
     const problem = findOptionProblem(
       (question.options ?? []).map((o) => ({ text: o.optionText, isCorrect: o.isCorrect })),

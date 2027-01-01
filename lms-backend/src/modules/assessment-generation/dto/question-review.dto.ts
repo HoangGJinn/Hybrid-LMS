@@ -33,7 +33,6 @@ export class QuestionOptionInputDto {
   readonly isCorrect: boolean;
 }
 
-/** Giảng viên sửa câu nháp trước khi duyệt; chỉ gửi các trường cần đổi. */
 export class UpdateQuestionDto {
   @IsOptional()
   @Transform(trim)
@@ -63,7 +62,7 @@ export class UpdateQuestionDto {
   @IsEnum(BloomLevel)
   readonly bloom?: BloomLevel;
 
-  /** Thay toàn bộ 4 đáp án (đúng 1 đáp án đúng). */
+  /** Replaces all 4 options (must contain exactly 1 correct answer). */
   @IsOptional()
   @IsArray()
   @ArrayMinSize(4)
@@ -99,12 +98,10 @@ export class ListQuestionsQueryDto {
   @IsUUID()
   readonly jobId?: string;
 
-  /** Lọc theo lớp (khoá học): chỉ câu của tài liệu thuộc lớp này. */
   @IsOptional()
   @IsUUID()
   readonly classId?: string;
 
-  /** Lọc theo một tài liệu (qua đoạn nguồn của câu hỏi). */
   @IsOptional()
   @IsUUID()
   readonly documentId?: string;
@@ -143,7 +140,6 @@ export class BankDocumentsQueryDto {
   readonly classId: string;
 }
 
-/** Import/export câu hỏi Excel của một tài liệu trong một lớp. */
 export class QuestionExcelScopeDto {
   @IsUUID()
   readonly classId: string;

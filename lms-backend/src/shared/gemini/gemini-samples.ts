@@ -1,6 +1,6 @@
 import type { GeminiKind } from './gemini.tasks.js';
 
-/** Prompt tổng hợp (không có dữ liệu thật) dùng cho nút "Thử" trong trang admin. */
+/** Synthetic sample prompts for the admin test button. */
 export const SAMPLE_PROMPTS: Record<GeminiKind, string> = {
   question:
     'Tạo 2 câu hỏi trắc nghiệm tiếng Việt về chủ đề "Vòng lặp for trong Java", độ khó EASY và MEDIUM, 4 đáp án mỗi câu.',

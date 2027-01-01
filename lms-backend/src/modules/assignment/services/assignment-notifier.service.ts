@@ -7,7 +7,7 @@ import type { Assignment } from '../entities/assignment.entity.js';
 const formatDateTime = (date: Date): string =>
   date.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-/** Gửi thông báo Zalo cho sự kiện "bài tập mới". Không bao giờ throw. */
+/** Sends Zalo notifications for new assignments; never throws. */
 @Injectable()
 export class AssignmentNotifier {
   private readonly logger = new Logger(AssignmentNotifier.name);
@@ -18,8 +18,7 @@ export class AssignmentNotifier {
   ) {}
 
   /**
-   * Bài tập mới: báo cho toàn bộ sinh viên ghi danh trong lớp.
-   * `user` là giảng viên (hoặc admin) đang thao tác, dùng để lấy danh sách lớp theo đúng quyền.
+   * Notifies all enrolled students in the class when a new assignment is published.
    */
   async notifyCreated(
     classId: string,
@@ -28,7 +27,7 @@ export class AssignmentNotifier {
   ): Promise<void> {
     try {
       const roster = await this.academicFacade.getClassRoster(classId, user);
-      // id sinh viên trong roster được dùng làm user id của liên kết Zalo
+      // Roster studentId matches the linked Zalo userId
       const studentIds = roster.map((student) => student.id);
       if (studentIds.length === 0) return;
 

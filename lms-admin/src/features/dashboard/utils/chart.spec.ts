@@ -21,9 +21,9 @@ describe('dashboard chart utilities', () => {
   });
 
   it('formats 24h ranges wrapping across midnight', () => {
-    expect(formatHourRange(9)).toBe('09:00–10:00');
-    expect(formatHourRange(23)).toBe('23:00–00:00');
-    expect(formatHourRange(22, 3)).toBe('22:00–01:00');
+    expect(formatHourRange(9)).toBe('09:00-10:00');
+    expect(formatHourRange(23)).toBe('23:00-00:00');
+    expect(formatHourRange(22, 3)).toBe('22:00-01:00');
   });
 
   it('finds quietest 3-hour window including overnight wrap-around', () => {

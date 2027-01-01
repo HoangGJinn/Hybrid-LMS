@@ -61,7 +61,7 @@ describe('getStatusLabel / getStatusVariant', () => {
 
   it('should fall back to the raw value or a dash', () => {
     expect(getStatusLabel('STUDENT', 'UNKNOWN')).toBe('UNKNOWN');
-    expect(getStatusLabel('STUDENT', null)).toBe('—');
+    expect(getStatusLabel('STUDENT', null)).toBe('-');
   });
 
   it('should pick a badge colour from the status', () => {

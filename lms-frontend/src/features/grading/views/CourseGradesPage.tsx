@@ -107,7 +107,7 @@ const CourseGradesPage = () => {
                         {formatScore(row.submission?.score)}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {row.submission?.comment ?? '—'}
+                        {row.submission?.comment ?? '-'}
                       </td>
                     </tr>
                   ))}

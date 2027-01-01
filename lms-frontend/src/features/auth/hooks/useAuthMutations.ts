@@ -48,10 +48,8 @@ export const useLogout = () => {
   return useMutation({
     mutationFn: () => authService.logout(),
     onSettled: () => {
-      // 1. Navigate to /login
       navigate('/login', { replace: true });
 
-      // 2. Clear token in Zustand
       clearSession();
 
       setTimeout(() => {

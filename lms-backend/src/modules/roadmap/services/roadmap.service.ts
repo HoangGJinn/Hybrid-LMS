@@ -29,7 +29,7 @@ import { buildRoadmapPrompt } from '../utils/roadmap-prompt.util.js';
 import { pickRoadmapTopics, preferFeedbackSegments, toRoadmapTopic } from '../utils/roadmap-topic.util.js';
 import { dateOnly, toRoadmapView } from '../utils/roadmap-view.util.js';
 
-/** Chống bấm liên tục: mỗi (sinh viên, môn) chỉ được sinh lại sau khoảng này. */
+/** Cooldown between roadmap generations per student and subject. */
 export const MIN_REGENERATE_INTERVAL_MS = 60_000;
 
 interface EnrolledSubject {
@@ -39,8 +39,7 @@ interface EnrolledSubject {
 }
 
 /**
- * Luồng: mastery của sinh viên theo từng topic của môn → prompt → Gemini (hàng đợi) → làm sạch → lưu một phiên bản mới.
- * Các phiên bản cũ được giữ lại; giao diện luôn hiển thị phiên bản mới nhất của mỗi môn.
+ * Pipeline: student mastery -> prompt -> Gemini queue -> normalize -> save version.
  */
 @Injectable()
 export class RoadmapService {
@@ -58,7 +57,6 @@ export class RoadmapService {
     @Optional() private readonly geminiQueue?: GeminiQueueService,
   ) {}
 
-  /** Mỗi môn sinh viên đang học: mastery từng topic và lộ trình mới nhất. */
   async listMine(studentId: string): Promise<SubjectRoadmapView[]> {
     return this.buildViews(studentId, await this.enrolledSubjects(studentId));
   }
@@ -85,7 +83,7 @@ export class RoadmapService {
       if (allTopics.length === 0) {
         throw new BadRequestException('Môn học này chưa có topic nào để lập lộ trình');
       }
-      // Chỉ lập lộ trình cho topic đã có ngân hàng câu hỏi: topic chưa có câu nào thì không có gì để luyện tập.
+      // Only include topics that already have approved practice questions.
       const plannable = allTopics.filter((t) => t.questionCount > 0);
       if (plannable.length === 0) {
         throw new BadRequestException(

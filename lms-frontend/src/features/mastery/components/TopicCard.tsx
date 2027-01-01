@@ -61,7 +61,7 @@ const HistoryList = ({ entries }: { entries: readonly KcHistoryEntry[] }) => (
             </p>
           </div>
           <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-            {toPercent(e.pBefore)}% → {toPercent(e.pAfter)}%
+            {toPercent(e.pBefore)}% {'->'} {toPercent(e.pAfter)}%
             <span
               className="ml-1.5 font-semibold"
               style={{ color: delta >= 0 ? 'hsl(var(--success))' : 'hsl(var(--destructive))' }}

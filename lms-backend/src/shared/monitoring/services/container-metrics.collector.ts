@@ -208,7 +208,7 @@ export class ContainerMetricsCollector implements OnModuleInit, OnModuleDestroy 
     const hostCores = Math.max(1, os.cpus().length);
     const effectiveCores = this.quotaCores ?? hostCores;
 
-    // 1. Node.js process CPU% relative to effective cores
+    // Node.js process CPU% relative to effective cores
     const currentProcessCpu = process.cpuUsage();
     const procDeltaUs =
       currentProcessCpu.user -
@@ -219,7 +219,7 @@ export class ContainerMetricsCollector implements OnModuleInit, OnModuleDestroy 
     );
     this.prevProcessCpu = currentProcessCpu;
 
-    // 2. Container CPU% (cgroup v2 usage_usec) or Host CPU% delta
+    // Container CPU% (cgroup v2) or host CPU% delta
     const hostTotals = readHostCpuTotals();
     const hostTotalDelta = hostTotals.total - this.prevHostCpu.total;
     const hostActiveDelta = hostTotals.active - this.prevHostCpu.active;
@@ -237,7 +237,7 @@ export class ContainerMetricsCollector implements OnModuleInit, OnModuleDestroy 
     );
     this.prevTimestampMs = nowMs;
 
-    // 3. Event loop lag histogram (reset each sample interval)
+    // Event loop lag histogram
     this.sampleEventLoopLag();
   }
 

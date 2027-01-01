@@ -223,9 +223,9 @@ export const formatRelativeAge = (
   iso: string | null | undefined,
   nowMs: number,
 ): string => {
-  if (!iso) return '—';
+  if (!iso) return '-';
   const ts = new Date(iso).getTime();
-  if (Number.isNaN(ts)) return '—';
+  if (Number.isNaN(ts)) return '-';
   const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
   if (diffSec < 60) return 'Just now';
   const diffMin = Math.floor(diffSec / 60);

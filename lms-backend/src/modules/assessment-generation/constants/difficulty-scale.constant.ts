@@ -5,13 +5,13 @@ export const MAX_DIFFICULTY = 5;
 
 export interface DifficultyDescriptor {
   readonly level: number;
-  /** Các mức Bloom chấp nhận được; phần tử cuối là mặc định khi mô hình gán không khớp. */
+  /** Allowed Bloom levels; last item is fallback on mismatch. */
   readonly bloomLevels: readonly BloomLevel[];
   readonly label: string;
   readonly questionForm: string;
 }
 
-/** Thang độ khó 1–5 dùng chung cho prompt, kiểm tra kết quả và giao diện duyệt. */
+/** Shared 1-5 difficulty scale for prompts, validation, and review UI. */
 export const DIFFICULTY_SCALE: readonly DifficultyDescriptor[] = [
   { level: 1, bloomLevels: [BloomLevel.REMEMBER], label: 'Nhớ', questionForm: 'Nhận biết định nghĩa, thuật ngữ' },
   {
@@ -34,8 +34,8 @@ export const isValidDifficulty = (value: number): boolean =>
   Number.isInteger(value) && value >= MIN_DIFFICULTY && value <= MAX_DIFFICULTY;
 
 /**
- * Mức Bloom lưu vào DB: giữ mức mô hình đề xuất nếu khớp thang, ngược lại lấy mức mặc định của độ khó.
- * Độ khó là nguồn sự thật, Bloom luôn phải nhất quán với nó.
+ * Keep model-suggested Bloom level if valid for the difficulty, otherwise use the default.
+ * Difficulty is the source of truth so Bloom stays consistent with it.
  */
 export const bloomForDifficulty = (difficulty: number, proposed?: BloomLevel | null): BloomLevel => {
   const descriptor = DIFFICULTY_SCALE.find((d) => d.level === difficulty) ?? DIFFICULTY_SCALE[0];

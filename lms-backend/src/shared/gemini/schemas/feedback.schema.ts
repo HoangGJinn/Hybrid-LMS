@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 export const FEEDBACK_LEVELS = ['WEAK', 'AVERAGE', 'GOOD', 'EXCELLENT'] as const;
 
-/** Một điểm yếu cụ thể trong chương; `refs` là mã nhóm bằng chứng do hệ thống đặt (g1, g2, ...). */
 export const FeedbackWeaknessSchema = z.object({
   label: z.string().describe('Tên điểm yếu cụ thể, ngắn gọn (ví dụ "Phân biệt stack và queue")'),
   detail: z.string().describe('1-2 câu giải thích sinh viên đang hiểu sai hoặc thiếu điều gì'),

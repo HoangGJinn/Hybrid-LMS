@@ -93,7 +93,7 @@ const EXTENSION_ALIASES: Readonly<Record<string, string>> = {
   xls: 'xlsx',
 };
 
-/** Extension of a file name in lower case, with aliases folded (`a.PPT` → `pptx`). */
+/** Extension of a file name in lower case, with aliases folded (`a.PPT` -> `pptx`). */
 export const normalizeExtension = (fileName: string): string => {
   const extension = fileName.split('.').pop()?.toLowerCase() ?? '';
   return EXTENSION_ALIASES[extension] ?? extension;

@@ -1,4 +1,4 @@
-/** Lỗi 429 – hàng đợi sẽ tự chờ rồi thử lại, không tính vào số lần retry của job. */
+/** HTTP 429 rate limit error; worker delays and requeues without consuming attempts. */
 export class GeminiRateLimitError extends Error {
   constructor(
     message: string,
@@ -9,7 +9,7 @@ export class GeminiRateLimitError extends Error {
   }
 }
 
-/** 503 "high demand" – model quá tải. Không retry dồn dập: nghỉ model đó, đổi model dự phòng hoặc đưa job về hàng đợi. */
+/** HTTP 503 overload error; triggers model cooldown, fallback, or delayed requeue. */
 export class GeminiOverloadedError extends Error {
   constructor(
     message: string,
@@ -20,7 +20,7 @@ export class GeminiOverloadedError extends Error {
   }
 }
 
-/** Hết hạn mức theo ngày (RPD). Retry vô ích tới khi reset (00:00 giờ Pacific) – tự mở lại, không cần xoá dữ liệu. */
+/** Daily RPD exhausted until midnight Pacific Time reset. */
 export class GeminiQuotaExhaustedError extends Error {
   constructor(
     message: string,
@@ -31,7 +31,7 @@ export class GeminiQuotaExhaustedError extends Error {
   }
 }
 
-/** Lỗi tạm thời (5xx, mạng, timeout, JSON sai schema) – được retry có backoff. */
+/** Retryable transient failure (5xx, network, timeout, invalid JSON). */
 export class GeminiTransientError extends Error {
   constructor(
     message: string,
@@ -42,7 +42,6 @@ export class GeminiTransientError extends Error {
   }
 }
 
-/** Phản hồi không parse/validate được theo schema. */
 export class GeminiInvalidResponseError extends GeminiTransientError {
   constructor(message: string) {
     super(message);
@@ -50,7 +49,7 @@ export class GeminiInvalidResponseError extends GeminiTransientError {
   }
 }
 
-/** Lỗi không thể khắc phục bằng retry (400/401/403/404, bị chặn an toàn...). */
+/** Non-retryable error (4xx or safety block). */
 export class GeminiPermanentError extends Error {
   constructor(
     message: string,
@@ -61,7 +60,7 @@ export class GeminiPermanentError extends Error {
   }
 }
 
-/** Chặn gửi nội dung thật khi đang dùng bậc miễn phí (dữ liệu bị Google dùng để cải tiến sản phẩm). */
+/** Blocks real user content on free tier unless explicitly enabled. */
 export class GeminiDataPolicyError extends Error {
   constructor() {
     super(

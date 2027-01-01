@@ -4,9 +4,9 @@ import type { AnalyticsThresholds } from '../types/analytics.types';
 export const analyticsPath = (classId?: string): string =>
   classId ? `/lecturer/analytics/${classId}` : '/lecturer/analytics';
 
-/** `0.574` → `"57%"`; `null` (no data) → `"—"`. */
+/** `0.574` -> `"57%"`; `null` (no data) -> `"-"`. */
 export const formatPercent = (ratio: number | null): string =>
-  ratio === null ? '—' : `${Math.round(ratio * 100)}%`;
+  ratio === null ? '-' : `${Math.round(ratio * 100)}%`;
 
 export type DeltaTone = 'up' | 'down' | 'flat';
 
@@ -15,7 +15,7 @@ export interface DeltaView {
   tone: DeltaTone;
 }
 
-/** `0.04` → `+4 pts`, `-0.05` → `-5 pts`; `null` (no history) → `null`, so the caller renders nothing. */
+/** `0.04` -> `+4 pts`, `-0.05` -> `-5 pts`; `null` (no history) -> `null`, so the caller renders nothing. */
 export const formatDelta = (delta: number | null): DeltaView | null => {
   if (delta === null) return null;
   const pts = Math.round(delta * 100);
@@ -55,7 +55,7 @@ export const formatLastActive = (daysInactive: number | null): string => {
   return `last active ${daysInactive} ${daysInactive === 1 ? 'day' : 'days'} ago`;
 };
 
-/** "Trần Minh Khoa" → "TK" (first letter of the first and last word). */
+/** "Trần Minh Khoa" -> "TK" (first letter of the first and last word). */
 export const initials = (fullName: string): string => {
   const words = fullName.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';

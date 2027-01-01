@@ -188,11 +188,11 @@ export class AuthService {
 
   /**
    * Find-or-Create flow:
-   * 1. Find User by ssoId (googleId) → Returning user → return immediately
-   * 2. Find User by email → an account an admin pre-provisioned (e.g. role LECTURER, no Google identity yet)
-   *    → bind this Google account to that record and keep its role. If the record is already bound to a
+   * 1. Find User by ssoId (googleId) -> Returning user -> return immediately
+   * 2. Find User by email -> an account an admin pre-provisioned (e.g. role LECTURER, no Google identity yet)
+   *    -> bind this Google account to that record and keep its role. If the record is already bound to a
    *    different Google account, refuse: never overwrite another person's identity.
-   * 3. Not found → First time login of someone unknown → create new User (ADMIN if listed in ADMIN_EMAILS, else STUDENT)
+   * 3. Not found -> First time login of someone unknown -> create new User (ADMIN if listed in ADMIN_EMAILS, else STUDENT)
    */
   private async findOrCreateGoogleUser(
     profile: GoogleUserProfile,
@@ -244,7 +244,7 @@ export class AuthService {
     const role = adminEmails.includes(email) ? Role.ADMIN : Role.STUDENT;
 
     this.logger.log(
-      `New user — creating account for: ${profile.email} with role: ${role}`,
+      `New user - creating account for: ${profile.email} with role: ${role}`,
     );
     return this.userFacade.createUser({
       email: profile.email,

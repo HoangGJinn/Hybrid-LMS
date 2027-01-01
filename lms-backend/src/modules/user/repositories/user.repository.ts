@@ -85,7 +85,6 @@ export class UserRepository {
     const role = dto.role ?? Role.STUDENT;
 
     return this.userRepo.manager.transaction(async (manager) => {
-      // 1. Create User record
       const user = manager.create(User, {
         email: dto.email,
         fullName: dto.fullName,
@@ -96,7 +95,7 @@ export class UserRepository {
       });
       const savedUser = await manager.save(user);
 
-      // 2. Auto-create corresponding role profile
+      // Auto-create role profile
       await this.createProfile(manager, savedUser.id, role);
 
       return savedUser;

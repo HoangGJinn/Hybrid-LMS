@@ -23,3 +23,6 @@ node_modules/
 
 # Security scan reports
 security-reports/
+
+# Local AI agent skills
+.agents/

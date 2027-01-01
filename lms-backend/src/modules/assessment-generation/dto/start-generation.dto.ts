@@ -5,7 +5,6 @@ import { QuestionType } from '../enums/question-type.enum.js';
 
 export const MAX_QUESTIONS_PER_JOB = 20;
 
-/** Giảng viên chọn một tài liệu PDF của lớp để sinh câu hỏi nháp. */
 export class StartGenerationDto {
   @IsUUID()
   readonly classId: string;
@@ -25,7 +24,7 @@ export class StartGenerationDto {
   @IsEnum(QuestionType, { each: true })
   readonly types: QuestionType[];
 
-  /** Các mức độ khó muốn sinh (thang 1–5); câu hỏi được chia đều qua các mức này. */
+  /** Target difficulty levels (1-5); generated questions are split evenly across them. */
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_DIFFICULTY)

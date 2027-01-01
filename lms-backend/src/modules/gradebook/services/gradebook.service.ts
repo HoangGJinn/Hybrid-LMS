@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-// Chỉnh đường dẫn import cho khớp repo thật
 import { AcademicFacade } from '../../academic/facades/academic.facade.js';
 import type { AuthenticatedUser } from '../../../common/types/authenticated-user.type.js';
 import {

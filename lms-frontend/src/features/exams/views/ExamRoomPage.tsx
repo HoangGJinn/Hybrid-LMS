@@ -560,7 +560,7 @@ const ActiveAttemptRoom = ({
           setIsReviewOpen(false);
           toast.success(
             res.showResults && res.score !== null
-              ? `Exam submitted — Score: ${res.score.toFixed(2)} / 10`
+              ? `Exam submitted - Score: ${res.score.toFixed(2)} / 10`
               : 'Exam submitted',
           );
           onSubmitted(session.id, res.showResults);
@@ -642,7 +642,7 @@ const ActiveAttemptRoom = ({
         >
           <span className="flex items-center gap-2 font-medium">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            Connection lost — automatic saving is paused. Your answers are kept
+            Connection lost - automatic saving is paused. Your answers are kept
             on this device and will sync when reconnected.
           </span>
           <Button
@@ -694,7 +694,7 @@ const ActiveAttemptRoom = ({
             <span className="font-semibold">
               Page {safePage + 1} of {totalPages}{' '}
               <span className="font-normal text-muted-foreground">
-                (Questions {pageStart + 1}–{pageEnd} of {questions.length})
+                (Questions {pageStart + 1}-{pageEnd} of {questions.length})
               </span>
             </span>
             <div className="flex items-center gap-2">

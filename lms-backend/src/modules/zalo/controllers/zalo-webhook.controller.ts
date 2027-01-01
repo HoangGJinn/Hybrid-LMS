@@ -1,7 +1,7 @@
 import { Body, Controller, ForbiddenException, Headers, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ZaloLinkService } from '../services/zalo-link.service.js';
 
-/** Chỉ dùng khi ZALO_MODE=webhook (cần domain HTTPS). Không dùng @Auth vì Zalo gọi vào. */
+/** Public webhook endpoint called by Zalo when ZALO_MODE=webhook. */
 @Controller('zalo/webhook')
 export class ZaloWebhookController {
   constructor(private readonly linkService: ZaloLinkService) {}

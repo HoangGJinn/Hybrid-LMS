@@ -119,7 +119,7 @@ const ScoreCell = ({ exam: e }: { exam: StudentExamSummary }) => {
   return note ? (
     <span className="text-xs text-muted-foreground">{note}</span>
   ) : (
-    <span className="text-muted-foreground">—</span>
+    <span className="text-muted-foreground">-</span>
   );
 };
 

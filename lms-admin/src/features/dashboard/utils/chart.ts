@@ -27,7 +27,7 @@ export const shortDate = (iso: string): string => {
 export const padHour = (hour: number): string => String(hour).padStart(2, '0');
 
 export const formatHourRange = (hour: number, span = 1): string =>
-  `${padHour(hour)}:00–${padHour((hour + span) % 24)}:00`;
+  `${padHour(hour)}:00-${padHour((hour + span) % 24)}:00`;
 
 /** Quietest block of 3 consecutive hours across the 24h cycle (supports midnight wrap-around). */
 export const quietestWindow = (points: HourlyActivityPoint[]): number => {

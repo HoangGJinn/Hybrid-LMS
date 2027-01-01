@@ -1,9 +1,8 @@
 import { ValueTransformer } from 'typeorm';
 
 /**
- * Postgres trả cột `numeric` về dạng string. Không có transformer này thì
- * `pMastery + 0.1` sẽ thành nối chuỗi ("0.5000.1") và công thức BKT sai.
- * Đặt tại: src/common/transformers/numeric.transformer.ts
+ * PostgreSQL returns `numeric` columns as strings; convert them to numbers
+ * so arithmetic (e.g. BKT mastery updates) does not concatenate strings.
  */
 export const numericTransformer: ValueTransformer = {
   to: (value?: number | null) => value,

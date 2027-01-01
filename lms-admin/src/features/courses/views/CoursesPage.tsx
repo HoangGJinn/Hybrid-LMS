@@ -88,20 +88,20 @@ const CoursesPage = () => {
       key: 'subject',
       header: 'Subject',
       render: (item) => (
-        <span title={item.subjectName}>{item.subjectCode || '—'}</span>
+        <span title={item.subjectName}>{item.subjectCode || '-'}</span>
       ),
     },
     {
       key: 'semester',
       header: 'Semester',
       render: (item) => (
-        <span title={item.semesterName}>{item.semesterCode || '—'}</span>
+        <span title={item.semesterName}>{item.semesterCode || '-'}</span>
       ),
     },
     {
       key: 'lecturer',
       header: 'Lecturer',
-      render: (item) => item.lecturerName || '—',
+      render: (item) => item.lecturerName || '-',
     },
     {
       key: 'students',

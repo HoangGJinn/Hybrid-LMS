@@ -4,7 +4,6 @@ const API_BASE = 'https://bot-api.zaloplatforms.com';
 const MAX_TEXT_LENGTH = 2000;
 const TIMEOUT_ERROR_CODE = 408;
 
-/** Lỗi do chính Zalo Bot API trả về (ok=false), kèm mã lỗi. */
 export class ZaloBotApiError extends Error {
   constructor(
     readonly method: string,
@@ -38,7 +37,7 @@ export class ZaloBotClient {
     return data as T;
   }
 
-  /** Giới hạn 2000 ký tự/tin, tự tách nếu dài hơn. */
+  /** Splits messages exceeding the 2000-character Zalo Bot limit. */
   async sendText(chatId: string, text: string): Promise<void> {
     for (let i = 0; i < text.length; i += MAX_TEXT_LENGTH) {
       await this.call('sendMessage', {
@@ -49,8 +48,7 @@ export class ZaloBotClient {
   }
 
   /**
-   * Long polling: Zalo giữ yêu cầu tối đa `timeoutSec` giây rồi trả lỗi 408 nếu chưa có tin mới.
-   * 408 là trạng thái bình thường nên trả về mảng rỗng, không ném lỗi.
+   * Long polling returns HTTP 408 when no new updates arrive; treat as empty list.
    */
   async getUpdates(timeoutSec = 30): Promise<any[]> {
     try {

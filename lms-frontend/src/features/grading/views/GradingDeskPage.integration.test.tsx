@@ -178,7 +178,7 @@ describe('GradingDeskPage Integration (Queue + FilterBar + DetailCard + GradeMut
     });
 
     await screen.findByText('Tran Thi B · SV26000002');
-    await user.type(screen.getByLabelText(/score \(0–10\)/i), '9.5');
+    await user.type(screen.getByLabelText(/score \(0-10\)/i), '9.5');
     await user.type(
       screen.getByLabelText(/feedback/i),
       'Excellent integration work',

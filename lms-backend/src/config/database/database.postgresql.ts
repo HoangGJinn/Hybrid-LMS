@@ -33,7 +33,7 @@ export class PostgresDatabase {
         connectionTimeoutMillis: 10000,
         keepAlive: true,
       },
-      // Auto-sync entities in development — TURN OFF in production!
+      // Auto-sync entities in development - TURN OFF in production!
       synchronize: process.env.NODE_ENV !== 'production',
       autoLoadEntities: true,
       logging: process.env.NODE_ENV !== 'production' ? ['error', 'warn'] : false,

@@ -5,7 +5,6 @@ import { Role } from '../../../common/enums/role.enum.js';
 import { AuthenticatedUser } from '../../../common/types/authenticated-user.type.js';
 import { ZaloLinkService } from '../services/zalo-link.service.js';
 
-/** Liên kết tài khoản LMS với Zalo Bot để nhận thông báo. */
 @Controller('zalo')
 export class ZaloController {
   constructor(private readonly linkService: ZaloLinkService) {}

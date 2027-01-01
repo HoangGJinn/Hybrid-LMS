@@ -11,13 +11,8 @@ import { GEMINI_QUEUE, type GeminiJobData } from './gemini-queue.service.js';
 import { redisConnection } from './gemini-redis.util.js';
 
 /**
- * Worker xử lý mọi lần gọi Gemini:
- *  - limiter theo RPM thật của project (GEMINI_RPM × headroom)
- *  - 429 theo phút: worker.rateLimit(retryDelay) rồi trả job về hàng đợi (KHÔNG tốn attempts)
- *  - 503 quá tải: GeminiService đã thử model dự phòng; nếu vẫn quá tải thì nghỉ ~45s rồi trả job về hàng đợi
- *    (tối đa GEMINI_OVERLOAD_MAX_REQUEUES lần, mỗi lần quay lại KHÔNG gọi Google nếu model còn đang nghỉ)
- *  - Hết hạn mức ngày (RPD): job báo lỗi ngay với thời gian reset – KHÔNG khoá hàng đợi tới nửa đêm,
- *    nên qua 00:00 giờ Pacific là chạy lại bình thường, không cần xoá Redis/Postgres.
+ * BullMQ worker for Gemini calls with RPM limiting, 429 rate-limit backoff,
+ * 503 delayed requeueing, and fail-fast daily RPD errors.
  */
 @Injectable()
 export class GeminiWorker implements OnModuleInit, OnModuleDestroy {
@@ -53,7 +48,7 @@ export class GeminiWorker implements OnModuleInit, OnModuleDestroy {
       if (err instanceof GeminiOverloadedError) return this.requeueOverloaded(job, err);
       if (err instanceof GeminiRateLimitError) {
         const wait = Math.min(err.retryAfterMs ?? 60_000, this.cfg.max429WaitMs);
-        this.logger.warn(`429 từ Gemini – chờ ${wait}ms rồi thử lại job ${job.id}`);
+        this.logger.warn(`429 từ Gemini - chờ ${wait}ms rồi thử lại job ${job.id}`);
         await this.worker.rateLimit(wait);
         throw Worker.RateLimitError();
       }
@@ -73,7 +68,7 @@ export class GeminiWorker implements OnModuleInit, OnModuleDestroy {
     await job.updateData({ ...job.data, overloads: n });
     const jitterMs = Math.round(this.cfg.overloadWaitMs * 0.3);
     const wait = this.cfg.overloadWaitMs + (jitterMs > 0 ? randomInt(0, jitterMs + 1) : 0);
-    this.logger.warn(`503 – job ${job.id} quay lại hàng đợi sau ${wait}ms (đợt ${n}/${this.cfg.overloadMaxRequeues}): ${err.message}`);
+    this.logger.warn(`503 - job ${job.id} quay lại hàng đợi sau ${wait}ms (đợt ${n}/${this.cfg.overloadMaxRequeues}): ${err.message}`);
     await this.worker.rateLimit(wait);
     throw Worker.RateLimitError();
   }

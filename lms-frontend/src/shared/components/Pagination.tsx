@@ -42,7 +42,7 @@ export const Pagination = ({
   return (
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
       <p className="m-0">
-        Showing {from}–{to} of {total}
+        Showing {from}-{to} of {total}
       </p>
       {totalPages > 1 && (
         <nav aria-label="Pagination" className="flex items-center gap-1">

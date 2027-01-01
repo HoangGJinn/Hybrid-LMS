@@ -27,7 +27,7 @@ const CourseDetail = ({ course }: { course: ClassView }) => {
   return (
     <>
       <PageHeader
-        title={`${course.classCode} — ${course.name}`}
+        title={`${course.classCode} - ${course.name}`}
         subtitle="Course details"
         actions={
           <div className="flex flex-wrap gap-2">
@@ -56,12 +56,12 @@ const CourseDetail = ({ course }: { course: ClassView }) => {
       />
       <dl className="m-0 grid gap-5 rounded-xl border bg-card p-6 shadow-sm sm:grid-cols-2">
         <Detail label="Subject">
-          {course.subjectCode} — {course.subjectName}
+          {course.subjectCode} - {course.subjectName}
         </Detail>
         <Detail label="Semester">
           {course.semesterName} ({course.semesterCode})
         </Detail>
-        <Detail label="Lecturer">{course.lecturerName || '—'}</Detail>
+        <Detail label="Lecturer">{course.lecturerName || '-'}</Detail>
         <Detail label="Students">{course.studentCount ?? 0}</Detail>
         <Detail label="Status">
           {course.deletedAt ? (

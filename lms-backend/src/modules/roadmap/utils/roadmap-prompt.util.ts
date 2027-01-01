@@ -15,7 +15,6 @@ const MAX_DETAIL_CHARS = 200;
 
 const clip = (text: string, max = MAX_DETAIL_CHARS): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
-/** Nhận xét sau quiz rút gọn cho prompt; daysAgo cho Gemini biết nhận xét còn mới hay đã cũ. */
 function feedbackOf(topic: RoadmapTopic, today: string) {
   const feedback = topic.feedback;
   if (!feedback) return undefined;
@@ -34,7 +33,7 @@ function feedbackOf(topic: RoadmapTopic, today: string) {
   };
 }
 
-/** Prompt chỉ chứa tên topic và số liệu mastery, không có thông tin định danh sinh viên. */
+/** Builds roadmap prompt using topic names and mastery only (no student PII). */
 export function buildRoadmapPrompt(input: RoadmapPromptInput): string {
   const known = new Set(input.topics.map((t) => t.kcId));
   const data = input.topics.map((t) => ({
@@ -66,7 +65,7 @@ export function buildRoadmapPrompt(input: RoadmapPromptInput): string {
     '- action: read = đọc lại tài liệu (untouched hoặc mastery < 0.25); practice = làm bài luyện tập (weak, developing); review = ôn nhanh (strong).',
     '- targetDifficulty từ 1 đến 5: mastery thấp bắt đầu ở 1-2, mastery cao hơn thì 3-5.',
     `- estMinutes từ 15 đến 90 phút mỗi bước; dueInDays từ 0 đến ${input.horizonDays}; không dồn quá 2 bước vào cùng một ngày.`,
-    '- milestone: chia thành 2-4 giai đoạn có tên tiếng Việt ngắn (ví dụ "Tuần 1 – Củng cố nền tảng"); các bước cùng giai đoạn dùng đúng cùng một chuỗi, giai đoạn xếp theo thời gian.',
+    '- milestone: chia thành 2-4 giai đoạn có tên tiếng Việt ngắn (ví dụ "Tuần 1 - Củng cố nền tảng"); các bước cùng giai đoạn dùng đúng cùng một chuỗi, giai đoạn xếp theo thời gian.',
     '- reason: 1-2 câu tiếng Việt, nêu rõ mức thành thạo bằng phần trăm (ví dụ "Thành thạo 32%") hoặc "chưa làm bài nào".',
     '- activities: 2-4 hoạt động học cụ thể, ngắn gọn.',
     '- summary: 2-3 câu tiếng Việt tổng quan điểm mạnh, điểm yếu và hướng ưu tiên.',

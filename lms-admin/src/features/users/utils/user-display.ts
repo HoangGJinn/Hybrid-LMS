@@ -67,12 +67,12 @@ export const ACCOUNT_STATE_BADGES: Record<
   },
 };
 
-/** Readable label of a profile status ("ON_LEAVE" → "On leave"); "—" when there is none. */
+/** Readable label of a profile status ("ON_LEAVE" -> "On leave"); "-" when there is none. */
 export const getStatusLabel = (
   role: ManagedRole,
   status: string | null,
 ): string => {
-  if (!status) return '—';
+  if (!status) return '-';
   return STATUS_OPTIONS[role].find((option) => option.value === status)?.label ?? status;
 };
 

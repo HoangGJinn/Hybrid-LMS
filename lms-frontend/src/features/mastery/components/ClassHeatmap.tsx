@@ -18,7 +18,7 @@ export const Legend = () => (
   <ul className="m-0 flex list-none flex-wrap items-center gap-4 p-0 text-xs text-muted-foreground">
     {[
       { label: 'Mastered (70%+)', p: 0.9 },
-      { label: 'Developing (40–69%)', p: 0.55 },
+      { label: 'Developing (40-69%)', p: 0.55 },
       { label: 'Needs review (<40%)', p: 0.2 },
     ].map(({ label, p }) => (
       <li key={label} className="flex items-center gap-1.5">
@@ -102,7 +102,7 @@ export const ClassHeatmap = ({
                         className="mx-auto flex h-9 items-center justify-center rounded-md border border-dashed text-xs text-muted-foreground"
                         title="Not practised"
                       >
-                        —
+                        -
                       </div>
                     ) : (
                       <div
@@ -118,7 +118,7 @@ export const ClassHeatmap = ({
               })}
               <td className="px-2 py-1.5 text-center">
                 {average === null ? (
-                  <span className="text-xs text-muted-foreground">—</span>
+                  <span className="text-xs text-muted-foreground">-</span>
                 ) : (
                   <span
                     className={cn('text-sm font-semibold tabular-nums')}
@@ -138,11 +138,11 @@ export const ClassHeatmap = ({
             </th>
             {computed.distribution.map((d) => (
               <td key={d.topic.kcId} className="px-2 py-2 text-center font-semibold tabular-nums">
-                {d.average === null ? '—' : `${toPercent(d.average)}%`}
+                {d.average === null ? '-' : `${toPercent(d.average)}%`}
               </td>
             ))}
             <td className="px-2 py-2 text-center font-semibold tabular-nums">
-              {computed.classAverage === null ? '—' : `${toPercent(computed.classAverage)}%`}
+              {computed.classAverage === null ? '-' : `${toPercent(computed.classAverage)}%`}
             </td>
           </tr>
         </tfoot>

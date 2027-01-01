@@ -3,9 +3,7 @@
  * (0.03 = "+3 pts"). `null` always means "no data yet", never zero.
  */
 
-// ---------------------------------------------------------------------------
 // Overview: GET /api/lecturer/analytics
-// ---------------------------------------------------------------------------
 
 export interface AnalyticsThresholds {
   /** A student below this mastery in a class is at risk in that class. */
@@ -73,9 +71,7 @@ export interface LecturerAnalytics {
   atRiskStudents: AtRiskStudent[];
 }
 
-// ---------------------------------------------------------------------------
 // Class detail: GET /api/classes/:id/analytics
-// ---------------------------------------------------------------------------
 
 export interface KcClassStat {
   kcId: string;

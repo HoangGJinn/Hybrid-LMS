@@ -9,7 +9,6 @@ import {
   FEEDBACK_TREND_DELTA,
 } from '../constants/quiz-feedback.constant.js';
 
-/** Một câu sinh viên đã trả lời (có chọn đáp án) cùng đoạn tài liệu nguồn của câu đó. */
 export interface AnsweredRow {
   readonly questionId: string;
   readonly stem: string;
@@ -30,9 +29,8 @@ export interface EvidenceQuestion {
   readonly explanation: string | null;
 }
 
-/** Các câu cùng một đoạn tài liệu: nhóm có nhiều câu sai là ứng viên điểm yếu. */
 export interface EvidenceGroup {
-  /** Mã ngắn (g1, g2, ...) để Gemini tham chiếu thay vì phải chép id. */
+  /** Short group ref (g1, g2, ...) referenced by Gemini instead of raw UUIDs. */
   readonly ref: string;
   readonly segmentId: string | null;
   readonly heading: string | null;
@@ -62,7 +60,7 @@ export function expandPages(from: number | null, to: number | null): number[] {
 const accuracyOf = (rows: readonly AnsweredRow[]): number =>
   rows.length === 0 ? 0 : rows.filter((r) => r.isCorrect).length / rows.length;
 
-/** Xu hướng theo thứ tự thời gian (rows đã sắp cũ → mới): so tỷ lệ đúng nửa sau với nửa đầu. */
+/** Compares accuracy of second half vs first half (rows ordered oldest first). */
 export function computeTrend(rows: readonly AnsweredRow[]): FeedbackTrend {
   if (rows.length < FEEDBACK_MIN_ANSWERS_FOR_TREND) return 'unknown';
   const middle = Math.floor(rows.length / 2);
@@ -73,9 +71,8 @@ export function computeTrend(rows: readonly AnsweredRow[]): FeedbackTrend {
 }
 
 /**
- * Gom câu theo đoạn tài liệu nguồn và giữ các nhóm có câu sai (nhiều nhất trước). Việc gom do code làm để kết quả
- * ổn định và không tốn token; Gemini chỉ đặt tên điểm yếu và viết gợi ý trên các nhóm này.
- * Mỗi nhóm được ít nhất một câu sai tiêu biểu, phần ngân sách còn lại chia theo thứ tự nhóm.
+ * Groups mistakes by source segment locally so evidence stays deterministic.
+ * Each group receives at least one representative mistake within the prompt budget.
  */
 export function buildEvidenceGroups(
   rows: readonly AnsweredRow[],
@@ -127,8 +124,7 @@ export function buildEvidenceGroups(
 }
 
 /**
- * Đổi các điểm yếu Gemini trả về thành điểm yếu có đoạn/trang tài liệu. Điểm yếu không tham chiếu nhóm bằng chứng
- * hợp lệ nào bị bỏ vì không có căn cứ trong bài làm (tránh Gemini bịa).
+ * Maps Gemini weak points back to document segments, dropping ungrounded refs.
  */
 export function resolveWeakPoints(
   weaknesses: readonly GeneratedFeedbackWeakness[],

@@ -11,7 +11,7 @@ const TYPE_LABEL: Readonly<Record<QuestionType, string>> = {
   [QuestionType.CODE_FILL]: 'CODE_FILL (điền khuyết code)',
 };
 
-/** Kế hoạch từng câu (loại + độ khó), luân phiên đều qua mọi tổ hợp để mô hình bám sát yêu cầu. */
+/** Cycles evenly across requested question types and difficulties. */
 export const buildGenerationPlan = (
   total: number,
   types: readonly QuestionType[],

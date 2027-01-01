@@ -134,7 +134,7 @@ export class ParticipantService {
       action: AuditAction.PARTICIPANT_ADDED,
       entityType: AuditEntityType.PARTICIPANT,
       entityId: student.userId,
-      entityLabel: `${student.studentCode} — ${student.fullName}`,
+      entityLabel: `${student.studentCode} - ${student.fullName}`,
       parentType: AuditEntityType.CLASS,
       parentId: classId,
       summary: `Added ${student.fullName} (${student.studentCode}) to ${cls.classCode}`,
@@ -226,7 +226,7 @@ export class ParticipantService {
       const email = existing?.student?.user?.email ?? null;
       const label =
         studentCode && fullName
-          ? `${studentCode} — ${fullName}`
+          ? `${studentCode} - ${fullName}`
           : studentId;
       const studentDisplay = fullName
         ? `${fullName} (${studentCode})`

@@ -389,7 +389,7 @@ export class UserService {
   }
 
   private userLabel(user: Pick<ManagedUserView, 'code' | 'fullName' | 'email'>): string {
-    return user.code ? `${user.code} — ${user.fullName}` : `${user.fullName} (${user.email})`;
+    return user.code ? `${user.code} - ${user.fullName}` : `${user.fullName} (${user.email})`;
   }
 
   private async toManagedView(user: User): Promise<ManagedUserView> {

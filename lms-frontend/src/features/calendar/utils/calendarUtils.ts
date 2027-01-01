@@ -118,7 +118,7 @@ export const describeEventTime = (
     const duration = event.durationMinutes
       ? ` (${event.durationMinutes} min)`
       : '';
-    return `${day}${formatTime(event.at)} – ${formatTime(event.endAt)}${duration}`;
+    return `${day}${formatTime(event.at)} - ${formatTime(event.endAt)}${duration}`;
   }
   return `${day}${formatTime(event.at)}`;
 };

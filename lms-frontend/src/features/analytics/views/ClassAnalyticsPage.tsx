@@ -50,7 +50,7 @@ const StudentRow = ({ student }: { student: ClassStudentStat }) => (
       <p className="m-0 truncate text-sm text-muted-foreground">
         {student.mastery === null
           ? 'No practice data yet'
-          : `Weakest: ${student.weakestTopic ?? '—'}`}
+          : `Weakest: ${student.weakestTopic ?? '-'}`}
         {' · '}
         {formatLastActive(student.daysInactive)}
       </p>
@@ -97,7 +97,7 @@ const ClassContent = ({ data }: { data: ClassAnalytics }) => (
       />
       <StatCard
         label="Last 7 days"
-        value={data.delta === null ? '—' : <DeltaBadge delta={data.delta} />}
+        value={data.delta === null ? '-' : <DeltaBadge delta={data.delta} />}
         hint="Change in average mastery"
       />
     </div>

@@ -4,7 +4,7 @@ import type { ExamQuestionType } from '../enums/exam-question-type.enum.js';
 import type { ExamSessionStatus } from '../enums/exam-session-status.enum.js';
 import type { ExamStatus } from '../enums/exam-status.enum.js';
 
-/** One option shown to a student taking an exam — never includes `isCorrect`. */
+/** One option shown to a student taking an exam - never includes `isCorrect`. */
 export interface StudentExamOptionView {
   readonly id: string;
   readonly content: string;

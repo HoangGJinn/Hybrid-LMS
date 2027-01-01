@@ -35,8 +35,8 @@ export class SubjectService {
       action: AuditAction.SUBJECT_CREATED,
       entityType: AuditEntityType.SUBJECT,
       entityId: created.id,
-      entityLabel: `${created.subjectCode} — ${created.name}`,
-      summary: `Created subject ${created.subjectCode} — ${created.name}`,
+      entityLabel: `${created.subjectCode} - ${created.name}`,
+      summary: `Created subject ${created.subjectCode} - ${created.name}`,
       metadata: { subjectCode: created.subjectCode, name: created.name },
     });
     return created;
@@ -84,8 +84,8 @@ export class SubjectService {
           action: AuditAction.SUBJECT_UPDATED,
           entityType: AuditEntityType.SUBJECT,
           entityId: updated.id,
-          entityLabel: `${updated.subjectCode} — ${updated.name}`,
-          summary: `Updated subject ${updated.subjectCode} — ${updated.name}`,
+          entityLabel: `${updated.subjectCode} - ${updated.name}`,
+          summary: `Updated subject ${updated.subjectCode} - ${updated.name}`,
           changes,
         });
       }
@@ -101,8 +101,8 @@ export class SubjectService {
       action: AuditAction.SUBJECT_DELETED,
       entityType: AuditEntityType.SUBJECT,
       entityId: subject.id,
-      entityLabel: `${subject.subjectCode} — ${subject.name}`,
-      summary: `Deleted subject ${subject.subjectCode} — ${subject.name}`,
+      entityLabel: `${subject.subjectCode} - ${subject.name}`,
+      summary: `Deleted subject ${subject.subjectCode} - ${subject.name}`,
       metadata: {
         subjectCode: subject.subjectCode,
         name: subject.name,

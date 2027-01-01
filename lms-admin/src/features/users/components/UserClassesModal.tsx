@@ -117,7 +117,7 @@ export const UserClassesModal = ({
           <p className="m-0 font-medium text-foreground">{item.name}</p>
           <p className="m-0 text-xs text-muted-foreground">
             {item.subjectCode ? `${item.subjectCode} · ` : ''}
-            {item.subjectName || '—'}
+            {item.subjectName || '-'}
           </p>
         </div>
       ),
@@ -127,7 +127,7 @@ export const UserClassesModal = ({
       header: 'Semester',
       render: (item) => (
         <div>
-          <p className="m-0 text-xs font-medium">{item.semesterCode || '—'}</p>
+          <p className="m-0 text-xs font-medium">{item.semesterCode || '-'}</p>
           <p className="m-0 text-xs text-muted-foreground">
             {item.semesterName}
           </p>
@@ -140,7 +140,7 @@ export const UserClassesModal = ({
             key: 'lecturerName',
             header: 'Lecturer',
             render: (item: UserClassItem) => (
-              <span className="text-xs">{item.lecturerName || '—'}</span>
+              <span className="text-xs">{item.lecturerName || '-'}</span>
             ),
           },
           {
@@ -148,7 +148,7 @@ export const UserClassesModal = ({
             header: 'Joined',
             render: (item: UserClassItem) => (
               <span className="text-xs text-muted-foreground">
-                {item.joinedAt ? formatDate(item.joinedAt) : '—'}
+                {item.joinedAt ? formatDate(item.joinedAt) : '-'}
               </span>
             ),
           },

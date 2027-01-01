@@ -155,7 +155,7 @@ describe('Exam & Auto-Grading API (/api/classes/:classId/exams & /api/exam-sessi
     const { startTime, endTime } = openExamWindow();
     const classId = fixture.classroom.id;
 
-    // 1. Lecturer creates MCQ exam
+    // Lecturer creates MCQ exam
     const createdExam = await request(ctx.app.getHttpServer())
       .post(`/api/classes/${classId}/exams`)
       .set('Authorization', `Bearer ${lecturerToken}`)
@@ -179,7 +179,7 @@ describe('Exam & Auto-Grading API (/api/classes/:classId/exams & /api/exam-sessi
     }>;
     expect(lecturerQuestions).toHaveLength(2);
 
-    // 2. Lecturer places exam into section and publishes it (isVisible: true) so students can view it
+    // Publish exam inside a class section
     const examItemId = randomUUID();
     await request(ctx.app.getHttpServer())
       .post(`/api/classes/${classId}/sections/${sectionId}/items`)
@@ -198,7 +198,7 @@ describe('Exam & Auto-Grading API (/api/classes/:classId/exams & /api/exam-sessi
       .send({ isVisible: true })
       .expect(200);
 
-    // 3. Enrolled student lists exams & enters lobby; outsider student is forbidden (403)
+    // Enrolled student enters lobby; outsider receives 403
     const myExams = await request(ctx.app.getHttpServer())
       .get('/api/exams/me')
       .set('Authorization', `Bearer ${enrolledToken}`)
@@ -221,7 +221,7 @@ describe('Exam & Auto-Grading API (/api/classes/:classId/exams & /api/exam-sessi
       .set('Authorization', `Bearer ${outsiderToken}`)
       .expect(403);
 
-    // 4. Enrolled student starts attempt — answer keys MUST NOT leak in options
+    // Enrolled student starts attempt without answer key leakage
     const sessionRes = await request(ctx.app.getHttpServer())
       .post(`/api/classes/${classId}/exams/${examId}/sessions`)
       .set('Authorization', `Bearer ${enrolledToken}`)
@@ -246,7 +246,7 @@ describe('Exam & Auto-Grading API (/api/classes/:classId/exams & /api/exam-sessi
       if (correct) correctOptionByQuestion.set(q.id, correct.id);
     }
 
-    // 5. Outsider student cannot access or mutate someone else's session -> 404
+    // Outsider cannot access another student session
     await request(ctx.app.getHttpServer())
       .put(`/api/exam-sessions/${sessionId}/answers`)
       .set('Authorization', `Bearer ${outsiderToken}`)
@@ -260,7 +260,7 @@ describe('Exam & Auto-Grading API (/api/classes/:classId/exams & /api/exam-sessi
       })
       .expect(404);
 
-    // 6. Auto-save answer for question 1
+    // Auto-save answer for question 1
     const saveRes = await request(ctx.app.getHttpServer())
       .put(`/api/exam-sessions/${sessionId}/answers`)
       .set('Authorization', `Bearer ${enrolledToken}`)
@@ -277,7 +277,7 @@ describe('Exam & Auto-Grading API (/api/classes/:classId/exams & /api/exam-sessi
       lecturerQuestions[0].id,
     ]);
 
-    // 7. Submit with remaining answer for question 2 -> auto-graded 10/10
+    // Submit remaining answer and verify auto-grade
     const submitRes = await request(ctx.app.getHttpServer())
       .post(`/api/exam-sessions/${sessionId}/submit`)
       .set('Authorization', `Bearer ${enrolledToken}`)
@@ -300,7 +300,7 @@ describe('Exam & Auto-Grading API (/api/classes/:classId/exams & /api/exam-sessi
       totalQuestions: 2,
     });
 
-    // 8. Student reviews completed attempt
+    // Student reviews completed attempt
     const reviewRes = await request(ctx.app.getHttpServer())
       .get(`/api/exam-sessions/${sessionId}/review`)
       .set('Authorization', `Bearer ${enrolledToken}`)
@@ -308,7 +308,7 @@ describe('Exam & Auto-Grading API (/api/classes/:classId/exams & /api/exam-sessi
     expect(reviewRes.body.data.score).toBe(10);
     expect(reviewRes.body.data.correctCount).toBe(2);
 
-    // 9. Lecturer views class results; student is forbidden (403)
+    // Lecturer views class results; student receives 403
     await request(ctx.app.getHttpServer())
       .get(`/api/classes/${classId}/exams/${examId}/results`)
       .set('Authorization', `Bearer ${enrolledToken}`)

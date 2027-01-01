@@ -127,7 +127,7 @@ export const SubjectRoadmapPanel = ({ subject }: { subject: SubjectRoadmap }) =>
         <StatCard label="Progress" value={`${progress.percent}%`} hint={`${progress.completed}/${progress.total} steps done`} />
         <StatCard
           label="Average mastery"
-          value={subject.averageMastery === null ? '–' : `${toPercent(subject.averageMastery)}%`}
+          value={subject.averageMastery === null ? '-' : `${toPercent(subject.averageMastery)}%`}
           hint={`${subject.practisedCount}/${subject.topicCount} topics practised`}
         />
         <StatCard label="Time left" value={formatMinutes(progress.remainingMinutes)} hint="Estimated for the open steps" />

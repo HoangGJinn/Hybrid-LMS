@@ -41,7 +41,7 @@ const formatClock = (timestamp: number): string =>
         hour: '2-digit',
         minute: '2-digit',
       })
-    : '—';
+    : '-';
 
 const signedIn = (total: number, pending: number, inactive: number) =>
   Math.max(0, total - pending - inactive);
@@ -112,7 +112,7 @@ const DashboardPage = () => {
             overview;
           return (
             <div className="space-y-6">
-              {/* Row 1: Asymmetric 8:4 top strip — focal courses/term card + 2 flat personnel metrics | Needs attention */}
+              {/* Row 1: Asymmetric 8:4 top strip - focal courses/term card + 2 flat personnel metrics | Needs attention */}
               <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
                 <div className="flex flex-col gap-4 lg:col-span-8">
                   <div className="grid grid-cols-1 gap-4 rounded-[5px] border bg-card p-4 sm:grid-cols-12">
@@ -125,7 +125,7 @@ const DashboardPage = () => {
                           to="/courses"
                           className="text-xs font-medium text-brand no-underline hover:underline"
                         >
-                          All courses →
+                          All courses
                         </Link>
                       </div>
                       <p className="m-0 text-2xl font-semibold leading-none tabular-nums">
@@ -161,7 +161,7 @@ const DashboardPage = () => {
                           Current semester
                         </span>
                         <span className="font-mono text-sm font-semibold tabular-nums">
-                          {activeSemester?.semesterCode ?? '—'}
+                          {activeSemester?.semesterCode ?? '-'}
                         </span>
                       </div>
                       {activeSemester ? (

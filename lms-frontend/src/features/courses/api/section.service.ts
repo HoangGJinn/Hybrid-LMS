@@ -39,7 +39,7 @@ export const startsHidden = (itemType: ItemType): boolean => HIDDEN_ON_CREATE.ha
 
 const base = (classId: string) => `/api/classes/${classId}/sections`
 
-// ----- mock mode: the same operations on the in-memory list -----
+// Mock mode: apply operations to in-memory list
 
 const mockSection = (sectionId: string): Section => {
   const section = mockSections.find((s) => s.id === sectionId)

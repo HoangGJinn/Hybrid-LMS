@@ -34,13 +34,11 @@ const UNIQUE_VIOLATION = '23505';
 
 interface SessionKind {
   readonly type: QuizInstanceType;
-  /** Chỉ có giá trị với phiên ôn một topic. */
   readonly kcId: string | null;
 }
 
 /**
- * Sinh viên ôn tập theo tài liệu: bốc ngẫu nhiên câu đã duyệt của tài liệu, làm bài, nộp và xem đáp án.
- * Không gọi Gemini lúc làm bài; mọi câu lấy từ ngân hàng câu hỏi.
+ * Practice quiz service backed by approved question bank items (no runtime Gemini calls).
  */
 @Injectable()
 export class QuizSessionService {
@@ -52,7 +50,6 @@ export class QuizSessionService {
     private readonly feedback: QuizFeedbackService,
   ) {}
 
-  /** Số câu có thể làm của tài liệu và các lần làm gần đây, để trang tài liệu quyết định hiện nút thế nào. */
   async getPracticeInfo(classId: string, documentId: string, user: AuthenticatedUser): Promise<PracticeInfoView> {
     const target = await this.documents.getPracticeTarget(classId, documentId, user);
     const [availableQuestions, sessions] = await Promise.all([
@@ -79,13 +76,13 @@ export class QuizSessionService {
     };
   }
 
-  /** Ôn một tài liệu (một topic): ưu tiên câu chưa làm / làm sai, độ khó theo mastery của topic. */
+  /** Single-document practice prioritizing unseen/incorrect items matched to mastery level. */
   async start(dto: StartQuizSessionDto, user: AuthenticatedUser): Promise<QuizSessionView> {
     const target = await this.documents.getPracticeTarget(dto.classId, dto.documentId, user);
     return this.startSession(user, { type: QuizInstanceType.PRACTICE_TOPIC, kcId: target.kcId }, [target.documentId], dto.numQuestions);
   }
 
-  /** Ôn tổng hợp mọi tài liệu của lớp: topic yếu và chưa chắc chắn nhận nhiều câu hơn. */
+  /** Multi-topic class review weighting weak and low-confidence topics higher. */
   async startReview(dto: StartReviewSessionDto, user: AuthenticatedUser): Promise<QuizSessionView> {
     const targets = await this.documents.getClassPracticeTargets(dto.classId, user);
     return this.startSession(
@@ -135,7 +132,7 @@ export class QuizSessionService {
         picked.flatMap((questionId, index) => {
           const question = byId.get(questionId);
           if (!question) return [];
-          // Xáo trộn đáp án mỗi phiên để không học vẹt theo vị trí.
+          // Shuffle options per session to avoid positional memorization.
           const optionOrder = shuffle(question.options.map((o) => o.id));
           return [manager.create(QuizInstanceQuestion, { quizInstanceId: quiz.id, questionId, optionOrder, orderIndex: index })];
         }),
@@ -152,9 +149,8 @@ export class QuizSessionService {
   }
 
   /**
-   * Chế độ ôn tập: chấm ngay từng câu, trả đáp án đúng cùng giải thích và cập nhật mastery của KC (BKT). Mỗi câu
-   * chỉ trả lời một lần nên không thể thử lần lượt từng đáp án để dò ra đáp án đúng. Câu bỏ trống khi kết thúc bài
-   * không cập nhật mastery vì không cho biết sinh viên có nắm kiến thức hay không.
+   * Immediate-feedback practice: grades each answer once and updates BKT mastery.
+   * Unanswered questions at finish do not update mastery.
    */
   async answer(quizId: string, dto: AnswerQuestionDto, user: AuthenticatedUser): Promise<QuizSessionQuestionView> {
     const { quiz, item } = await this.loadForAnswer(quizId, dto.questionId, user);
@@ -163,7 +159,7 @@ export class QuizSessionService {
     const chosen = item.question.options.find((o) => o.id === dto.optionId);
     if (!chosen) throw new BadRequestException('Đáp án không thuộc câu hỏi');
     try {
-      // Câu trả lời và mastery cùng một transaction: không để mastery lệch so với các câu đã ghi.
+      // Save answer and update mastery in one transaction to prevent drift.
       const saved = await this.quizzes.manager.transaction(async (manager) => {
         const answer = await manager.save(
           manager.create(QuizInstanceAnswer, {
@@ -190,12 +186,12 @@ export class QuizSessionService {
     }
   }
 
-  /** Kết thúc bài: câu chưa trả lời tính sai, chấm điểm trên tổng số câu rồi trả về bản có đầy đủ đáp án. */
+  /** Finalizes session, scores unanswered items as wrong, and returns full answers. */
   async finish(quizId: string, user: AuthenticatedUser): Promise<QuizSessionView> {
     await this.quizzes.manager.transaction(async (manager) => {
       const { quiz, items } = await this.load(manager, quizId, user);
       if (!OPEN_STATUSES.includes(quiz.status)) throw new ConflictException('Bài làm này đã kết thúc');
-      // Chốt trạng thái trước: hai lần kết thúc đồng thời thì chỉ một lần thắng.
+      // Transition status first so concurrent finish calls are idempotent.
       const claimed = await manager.update(
         QuizInstance,
         { id: quiz.id, status: In(OPEN_STATUSES) },
@@ -215,12 +211,11 @@ export class QuizSessionService {
       const correct = answers.filter((a) => a.isCorrect).length;
       await manager.update(QuizInstance, { id: quiz.id }, { score: scoreOutOfScale(correct, total) });
     });
-    // Nhận xét chạy nền sau khi bài đã chốt: sinh viên xem kết quả ngay, nhận xét tới sau (lấy qua GET :quizId/feedback).
+    // Trigger AI feedback in the background so results return immediately.
     void this.feedback.generateAfterFinish(quizId, user.id);
     return this.findOne(quizId, user);
   }
 
-  /** Câu đã duyệt của các tài liệu, kèm topic và độ khó, để chọn câu. */
   private async candidatesOf(documentIds: readonly string[]): Promise<CandidateQuestion[]> {
     if (documentIds.length === 0) return [];
     const rows = await this.questions
@@ -234,8 +229,7 @@ export class QuizSessionService {
   }
 
   /**
-   * Kết quả lần trả lời gần nhất của sinh viên cho từng câu trong ngân hàng. Câu bỏ trống khi nộp bài
-   * (không có đáp án đã chọn) không tính là đã làm, giống cách mastery bỏ qua chúng.
+   * Latest answer per bank question (skipped items are excluded).
    */
   private async priorOutcomes(studentId: string, questionIds: readonly string[]): Promise<Map<string, PriorOutcome>> {
     if (questionIds.length === 0) return new Map();
@@ -250,7 +244,6 @@ export class QuizSessionService {
     return new Map(rows.map((r) => [r.questionId, r.isCorrect ? 'correct' : 'wrong']));
   }
 
-  /** Câu đã duyệt của một tài liệu (qua đoạn nguồn, giống cách ngân hàng câu hỏi của giảng viên). */
   private approvedQuestionsOf(documentId: string) {
     return this.questions
       .createQueryBuilder('q')
@@ -259,7 +252,7 @@ export class QuizSessionService {
       .andWhere('segment.documentId = :documentId', { documentId });
   }
 
-  /** Chỉ nạp đúng 1 câu cần chấm (thay vì cả bài), 2 query chạy song song. Người khác nhận 404. */
+  /** Loads only the single question being graded; non-owners get 404. */
   private async loadForAnswer(quizId: string, itemId: string, user: AuthenticatedUser) {
     const manager = this.quizzes.manager;
     const [quiz, item] = await Promise.all([
@@ -276,7 +269,7 @@ export class QuizSessionService {
     return { quiz, item };
   }
 
-  /** Chỉ chủ bài làm mới đọc được; người khác nhận 404 như thể bài không tồn tại. */
+  /** Restricts access to the session owner (returns 404 otherwise). */
   private async load(manager: EntityManager, quizId: string, user: AuthenticatedUser) {
     const quiz = await manager.findOne(QuizInstance, {
       where: { id: quizId, studentId: user.id },

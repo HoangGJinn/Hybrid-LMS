@@ -41,7 +41,7 @@ const ProblemRow = ({ row }: { row: ImportRowResult }) => (
       {row.line}
     </td>
     <td className="px-3 py-2">
-      {row.fullName ?? row.studentCode ?? '—'}
+      {row.fullName ?? row.studentCode ?? '-'}
       {row.fullName && row.studentCode && (
         <span className="block text-xs text-muted-foreground">
           {row.studentCode}

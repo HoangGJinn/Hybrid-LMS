@@ -29,8 +29,7 @@ const toNumberOrNull = (value: unknown): number | null => {
 };
 
 /**
- * ExamSchedule chưa có cột phân loại giữa kỳ / kiểm tra -> suy từ tên kỳ thi.
- * (exam_schedule_modes liên kết tới ExamMode, đó là chế độ thi chứ không phải loại bài.)
+ * Infer midterm vs regular quiz column type from exam title.
  */
 const examKind = (exam: ExamSchedule): GradeColumnKind =>
   /giữa\s*kỳ|giua\s*ky|midterm/i.test(exam.examName) ? 'midterm' : 'quiz';
@@ -48,8 +47,8 @@ export class TypeOrmGradebookRepository extends GradebookRepository {
   }
 
   /**
-   * Section của lớp và các mục (chưa xóa) nằm trong chúng, đã sắp theo orderIndex.
-   * Assignment không có classId, nó thuộc lớp thông qua section_items -> sections.
+   * Visible non-deleted sections and items ordered by orderIndex.
+   * Assignments belong to a class via section_items -> sections.
    */
   private async loadSectionsAndItems(classId: string) {
     const sections = await this.em.find(Section, {
@@ -85,7 +84,7 @@ export class TypeOrmGradebookRepository extends GradebookRepository {
         examSection.set(item.examId, item.sectionId);
       }
     }
-    // Bài kiểm tra có thể chỉ được gắn section qua exam_sections.
+    // Exams may be linked to sections via exam_sections.
     for (const es of examSections) {
       if (knownSections.has(es.sectionId) && !examSection.has(es.examScheduleId)) {
         examSection.set(es.examScheduleId, es.sectionId);
@@ -95,13 +94,12 @@ export class TypeOrmGradebookRepository extends GradebookRepository {
   }
 
   /**
-   * Thứ tự cột: theo section; trong section là bài tập trước, kiểm tra sau
-   * (khớp mẫu: S1 = BT1, KT1 · S2 = BT2, BT3, Giữa kỳ · S3 = BT4, BT5, KT2).
+   * Column order: by section, with assignments before exams within each section.
    */
   async listColumns(classId: string): Promise<GradeColumnDef[]> {
     const { sections, items } = await this.loadSectionsAndItems(classId);
 
-    // Giữ thứ tự xuất hiện trong section_items (đã sort theo orderIndex).
+    // Preserve section_items orderIndex sequence.
     const assignmentIds = [
       ...new Set(
         items
@@ -232,7 +230,7 @@ export class TypeOrmGradebookRepository extends GradebookRepository {
       score: toNumberOrNull(s.score),
     }));
 
-    // Nhiều lượt thi -> lấy điểm cao nhất đã chấm (khớp ghi chú maxAttempts của ExamSchedule).
+    // Use highest graded score across multiple attempts.
     const best = new Map<string, GradeScoreRow>();
     for (const s of sessions) {
       const score = toNumberOrNull(s.score);

@@ -9,14 +9,11 @@ import {
 } from '../../zalo/index.js';
 import { ItemType } from '../enums/item-type.enum.js';
 
-/** Thông tin tối thiểu của một mục để dựng tin (SectionItem thỏa kiểu này). */
 export interface OpenedItem {
   readonly itemType: ItemType;
   readonly title: string;
   readonly assignmentId?: string | null;
-  /** Ngày bắt đầu (mở) của bài tập hoặc bài thi. */
   readonly openAt?: Date | null;
-  /** Ngày kết thúc (đóng) của bài tập hoặc bài thi. */
   readonly closeAt?: Date | null;
 }
 
@@ -27,7 +24,6 @@ interface NotifiableKind {
   readonly note: string;
 }
 
-/** Chỉ bài tập và bài thi mới gửi thông báo khi được mở. */
 const NOTIFIABLE: Partial<Record<ItemType, NotifiableKind>> = {
   [ItemType.ASSIGNMENT]: {
     icon: '📝',
@@ -48,14 +44,13 @@ export const isNotifiableItemType = (itemType: ItemType): boolean =>
 
 const MAX_LISTED_ITEMS = 10;
 
-/** Ngày giờ theo giờ Việt Nam; thiếu hoặc không hợp lệ thì trả null để bỏ dòng đó. */
 const formatSchedule = (value?: Date | null): string | null => {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : formatVnDateTime(date);
 };
 
-/** Gửi thông báo Zalo khi giảng viên mở bài tập hoặc bài thi cho sinh viên. Không bao giờ throw. */
+/** Sends Zalo notifications when an assignment or exam becomes visible; never throws. */
 @Injectable()
 export class ContentNotifier {
   private readonly logger = new Logger(ContentNotifier.name);
@@ -65,7 +60,6 @@ export class ContentNotifier {
     private readonly zaloFacade: ZaloFacade,
   ) {}
 
-  /** Một bài tập hoặc bài thi vừa trở nên nhìn thấy được. Các loại mục khác bị bỏ qua. */
   async notifyItemOpened(
     classId: string,
     sectionTitle: string,
@@ -101,8 +95,7 @@ export class ContentNotifier {
   }
 
   /**
-   * Một chương vừa được mở: chỉ liệt kê các bài tập và bài thi đang hiển thị trong chương.
-   * Chương không có bài tập hay bài thi thì không gửi gì.
+   * Sends a notification listing visible assignments and exams in a newly shown section.
    */
   async notifySectionOpened(
     classId: string,
@@ -148,7 +141,6 @@ export class ContentNotifier {
     return link ? `${note}\n👉 Xem ngay: ${link}` : note;
   }
 
-  /** Mã và tên lớp; không lấy được thì bỏ dòng này, không làm hỏng tin. */
   private async classLabel(classId: string): Promise<string | null> {
     try {
       const classView = await this.academicFacade.getClassById(classId);
@@ -160,7 +152,7 @@ export class ContentNotifier {
 
   private async send(classId: string, user: AuthenticatedUser, message: string): Promise<void> {
     const roster = await this.academicFacade.getClassRoster(classId, user);
-    // id sinh viên trong roster được dùng làm user id của liên kết Zalo
+    // Roster studentId matches the linked Zalo userId
     const studentIds = roster.map((student) => student.id);
     if (studentIds.length === 0) return;
     await this.zaloFacade.notifyUsers(studentIds, message);

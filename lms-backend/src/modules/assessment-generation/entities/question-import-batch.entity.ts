@@ -10,7 +10,6 @@ import { Lecturer } from '../../user/entities/lecturer.entity.js';
 import { Subject } from '../../academic/entities/subject.entity.js';
 import { QuestionImportBatchStatus } from '../enums/question-import-batch-status.enum.js';
 
-/** Một lần import ngân hàng câu hỏi từ Excel/CSV (có bước xem trước rồi mới xác nhận). */
 @Entity('question_import_batches')
 export class QuestionImportBatch {
   @PrimaryGeneratedColumn('uuid')
@@ -45,7 +44,6 @@ export class QuestionImportBatch {
   @Column({ name: 'duplicate_rows', type: 'int', default: 0 })
   duplicateRows: number;
 
-  /** Danh sách lỗi theo dòng, ví dụ [{ row: 5, reason: '...' }]. */
   @Column({ name: 'error_report', type: 'jsonb', nullable: true })
   errorReport: Array<{ row: number; reason: string }> | null;
 

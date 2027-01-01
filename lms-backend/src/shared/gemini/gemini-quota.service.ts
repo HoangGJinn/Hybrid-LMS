@@ -10,10 +10,8 @@ const FP_KEY = 'gemini:api-key-fp';
 const SINCE_KEY = 'gemini:quota-since';
 
 /**
- * Theo dõi hạn mức ngày (RPD) theo TỪNG MODEL. Không khoá cứng tới nửa đêm:
- *  - Mỗi lần gọi đều đếm lại từ Postgres theo ngày Pacific => qua 00:00 PT tự về 0, không cần xoá gì.
- *  - Chỉ đếm call mà Google thực sự xử lý (2xx/4xx, trừ 429); 5xx và timeout KHÔNG tính.
- *  - Đổi GEMINI_API_KEY (sang project khác) => tự phát hiện qua fingerprint trong Redis và đếm lại từ lúc đổi.
+ * Tracks per-model daily RPD using Postgres counts in Pacific time
+ * and resets counting automatically when GEMINI_API_KEY changes.
  */
 @Injectable()
 export class GeminiQuotaService implements OnModuleInit, OnModuleDestroy {
@@ -26,7 +24,6 @@ export class GeminiQuotaService implements OnModuleInit, OnModuleDestroy {
     private readonly metrics: GeminiMetricsStore,
   ) {}
 
-  /** Mốc (ms) bắt đầu đếm quota cho key hiện tại; 0 = đếm cả ngày. */
   get sinceMs(): number {
     return this.since;
   }
@@ -40,7 +37,7 @@ export class GeminiQuotaService implements OnModuleInit, OnModuleDestroy {
       if (prevFp && prevFp !== fp) {
         this.since = Date.now();
         await this.redis.mset(FP_KEY, fp, SINCE_KEY, String(this.since));
-        this.logger.log('Phát hiện đổi GEMINI_API_KEY – bộ đếm hạn mức ngày được tính lại từ bây giờ');
+        this.logger.log('Phát hiện đổi GEMINI_API_KEY - bộ đếm hạn mức ngày được tính lại từ bây giờ');
       } else {
         if (!prevFp) await this.redis.set(FP_KEY, fp);
         this.since = Number(prevSince) || 0;
@@ -82,7 +79,6 @@ export class GeminiQuotaService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  /** Fail-fast ở cửa vào: nếu mọi model đã hết hạn mức thì báo ngay, không xếp job vào hàng đợi. */
   async assertAnyAvailable(): Promise<void> {
     for (const model of this.cfg.models) {
       if (!(await this.isExhausted(model))) return;

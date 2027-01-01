@@ -1,4 +1,4 @@
-# ⚙️ Hybrid LMS — Backend (`lms-backend`)
+# Hybrid LMS - Backend (`lms-backend`)
 
 RESTful API server for **Hybrid LMS**, built with **NestJS 12**, **TypeORM**, **PostgreSQL 16**, and **Redis 7 + BullMQ** using a strict **Modular Monolith** architecture with **Facade** boundaries.
 

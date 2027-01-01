@@ -66,7 +66,7 @@ export const FileExamWorkspace = ({
   useEffect(() => {
     if (!cd.expired || expiredHandledRef.current) return;
     expiredHandledRef.current = true;
-    toast.info('Time is up — your exam attempt has been finalized.');
+    toast.info('Time is up - your exam attempt has been finalized.');
     onExitToLobby();
   }, [cd.expired, onExitToLobby]);
 
@@ -211,7 +211,7 @@ export const FileExamWorkspace = ({
               size: questionFile.size,
             },
           ]}
-          title={`Question Paper — ${questionFile.fileName}`}
+          title={`Question Paper - ${questionFile.fileName}`}
           onClose={() => setPreviewQuestionOpen(false)}
         />
       )}
